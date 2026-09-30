@@ -17,9 +17,11 @@
           stdenv.cc.cc.lib
           libGL
           glib
+          cmake
         ];
         shellHook = ''
           export LD_LIBRARY_PATH=${pkgs.libz}/lib:${pkgs.glib.out}/lib:${pkgs.libGL}/lib:${pkgs.stdenv.cc.cc.lib}/lib:$LD_LIBRARY_PATH
+          source .venv/bin/activate
         '';
       };
     };

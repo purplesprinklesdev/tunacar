@@ -1,0 +1,31 @@
+#:kivy 1.0.9
+
+<SettingsScreen>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(16)
+        spacing: dp(12)
+
+        Label:
+            color: 0, 0, 0, 1
+            text: "Settings"
+            font_size: "24sp"
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(48)
+
+            Label:
+                color: 0, 0, 0, 1
+                text: "Something something"
+
+            Switch:
+                active: True
+
+        Button:
+            text: "Back to dashboard"
+            size_hint_y: None
+            height: dp(48)
+            on_release:
+                root.manager.transition.direction = 'left'
+                root.manager.current = "home"

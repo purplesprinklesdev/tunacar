@@ -1,0 +1,61 @@
+#:kivy 1.0.9
+
+<HomeScreen>:
+    BoxLayout:
+        orientation: "horizontal"
+
+        BoxLayout:
+            orientation: "vertical"
+            size_hint_x: None
+            height: dp(72)
+
+            canvas.before:
+                Color:
+                    rgba: 0.47, 0.69, 0.83, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            Button:
+                text: "Settings"
+                size_hint_y: None
+                width: dp(48)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
+
+            Label:
+
+        BoxLayout:
+            orientation: "vertical"
+            padding: dp(16)
+            spacing: dp(16)
+
+            Label:
+                text: "Dashboard"
+                font_size: "24sp"
+                size_hint_y: None
+                height: dp(6)
+                color: 0, 0, 0, 1
+
+            GridLayout:
+                cols: 2
+                spacing: dp(12)
+
+                Label:
+                    color: 0, 0, 0, 1
+                    text: "Something something"
+
+                Label:
+                    color: 0, 0, 0, 1
+                    text: "Something something"
+
+                Label:
+                    color: 0, 0, 0, 1
+                    text: "Something something"
+
+                Label:
+                    color: 0, 0, 0, 1
+                    text: "Something something"

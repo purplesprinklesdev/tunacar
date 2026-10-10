@@ -2,13 +2,34 @@
 import sys
 from kivy.app import App
 from kivy.uix.widget import Widget
+from kivy.uix.screenmanager import Screen, ScreenManager
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.lang import Builder
+from kivy.config import Config
+from kivy.uix.gridlayout import GridLayout
+from kivy.core.window import Window
 
-class PongGame(Widget):
+Window.clearcolor = (0.9, 0.9, 0.9, 1)
+Config.set('graphics', 'resizable', '0')
+Config.set('graphics', 'width', '800')
+Config.set('graphics', 'height', '480')
+
+class HomeScreen(Screen):
     pass
 
-class PongApp(App):
+class SettingsScreen(Screen):
+    pass
+
+class TunaCar(App):
     def build(self):
-        return PongGame()
+        Builder.load_file("home.kv")
+        Builder.load_file("settings.kv")
+
+        sm = ScreenManager()
+        sm.add_widget(HomeScreen(name='home'))
+        sm.add_widget(SettingsScreen(name='settings'))
+        return sm
 
 def helpMenu():
     return 'Test'
@@ -36,4 +57,4 @@ if len(sys.argv) > 1 and sys.argv[1].lower() == 'cli':
                 print('Invalid command')
 else:
     if __name__ == '__main__':
-        PongApp().run()
+        TunaCar().run()

@@ -21,6 +21,7 @@ class HomeScreen(Screen):
     def on_pre_enter(self, *args):
         self.ids.sidebar.width = dp(72)
         self.ids.settingsButton.opacity = 0
+        self.ids.settingsButton.disabled = True
 
     def change_widget_size(self, widget):
         if widget.size_hint_x == 0.5:

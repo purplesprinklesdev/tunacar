@@ -1,5 +1,6 @@
 #!/usr/bin/env python
 import sys
+from turtle import width
 from kivy.app import App
 from kivy.uix.widget import Widget
 from kivy.uix.screenmanager import Screen, ScreenManager
@@ -9,6 +10,7 @@ from kivy.lang import Builder
 from kivy.config import Config
 from kivy.uix.gridlayout import GridLayout
 from kivy.core.window import Window
+from kivy.metrics import dp
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
 Config.set('graphics', 'resizable', '0')
@@ -16,7 +18,15 @@ Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
 
 class HomeScreen(Screen):
-    pass
+    def on_pre_enter(self, *args):
+        self.ids.sidebar.width = dp(72)
+        self.ids.settingsButton.opacity = 0
+
+    def change_widget_size(self, widget):
+        if widget.size_hint_x == 0.5:
+            widget.size_hint_x = 0.8
+        else:
+            widget.size_hint_x = 0.5
 
 class SettingsScreen(Screen):
     pass

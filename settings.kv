@@ -1,5 +1,26 @@
 #:kivy 1.0.9
 
+<SettingRow>:
+    size_hint_y: None
+    height: dp(48)
+
+    Label:
+        color: 0, 0, 0, 1
+        text: "Select widget"
+        size_hint_x: 0.5
+
+    Spinner:
+        text: "Choose an option"
+        values: ["Option A", "Option B", "Option C"]
+        size_hint_x: 0.4
+
+    Button:
+        text: "X"
+        size_hint_x: 0.1
+        background_normal: ""
+        background_color: 1, 0.40, 0.40, 1
+        on_release: root.remove_setting()
+
 <SettingsScreen>:
     BoxLayout:
         orientation: "vertical"
@@ -10,22 +31,44 @@
             color: 0, 0, 0, 1
             text: "Settings"
             font_size: "24sp"
-
-        BoxLayout:
             size_hint_y: None
             height: dp(48)
 
-            Label:
-                color: 0, 0, 0, 1
-                text: "Something something"
+        ScrollView:
+            do_scroll_x: False
+            do_scroll_y: True
 
-            Switch:
-                active: True
+            BoxLayout:
+                id: settings_list
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(8)
+
+                SettingRow:
+                    title: "Default Widget 1"
+
+                SettingRow:
+                    title: "Default Widget 2"
+
+                SettingRow:
+                    title: "Default Widget 3"
+
+                SettingRow:
+                    title: "Default Widget 4"
+
+        Button:
+            text: "Add setting"
+            size_hint_y: None
+            height: dp(48)
+            on_release: root.add_setting()
 
         Button:
             text: "Back to dashboard"
             size_hint_y: None
             height: dp(48)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
             on_release:
                 root.manager.transition.direction = 'left'
                 root.manager.current = "home"

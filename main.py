@@ -1,5 +1,9 @@
 #!/usr/bin/env python
 import sys
+from kivy.config import Config
+Config.set('graphics', 'resizable', '0')
+Config.set('graphics', 'width', '800')
+Config.set('graphics', 'height', '480')
 from turtle import width
 from kivy.app import App
 from kivy.uix.widget import Widget
@@ -7,15 +11,22 @@ from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.lang import Builder
-from kivy.config import Config
 from kivy.uix.gridlayout import GridLayout
 from kivy.core.window import Window
 from kivy.metrics import dp
+from kivy.uix.spinner import Spinner
+from kivy.properties import StringProperty
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
-Config.set('graphics', 'resizable', '0')
-Config.set('graphics', 'width', '800')
-Config.set('graphics', 'height', '480')
+
+
+class SettingRow(BoxLayout):
+    title = StringProperty("")
+
+    def remove_setting(self):
+        if self.parent:
+            self.parent.remove_widget(self)
+
 
 class HomeScreen(Screen):
     def on_pre_enter(self, *args):
@@ -30,7 +41,10 @@ class HomeScreen(Screen):
             widget.size_hint_x = 0.5
 
 class SettingsScreen(Screen):
-    pass
+    def add_setting(self):
+        self.ids.settings_list.add_widget(
+            SettingRow()
+        )
 
 class TunaCar(App):
     def build(self):

@@ -5,6 +5,7 @@
     height: dp(48)
 
     Label:
+        id: setting_row_label
         color: 0, 0, 0, 1
         text: "Select widget"
         size_hint_x: 0.5
@@ -13,6 +14,7 @@
         text: "Choose an option"
         values: ["Option A", "Option B", "Option C"]
         size_hint_x: 0.4
+        on_text: root.on_spinner_text(self.text, self.values)
 
     Button:
         text: "X"
@@ -44,18 +46,6 @@
                 size_hint_y: None
                 height: self.minimum_height
                 spacing: dp(8)
-
-                SettingRow:
-                    title: "Default Widget 1"
-
-                SettingRow:
-                    title: "Default Widget 2"
-
-                SettingRow:
-                    title: "Default Widget 3"
-
-                SettingRow:
-                    title: "Default Widget 4"
 
         Button:
             text: "Add setting"

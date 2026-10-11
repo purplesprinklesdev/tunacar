@@ -1,5 +1,13 @@
 #:kivy 1.0.9
 
+<HomeWidget>:
+    size_hint_y: None
+    height: dp(120)
+
+    Label:
+        color: 0, 0, 0, 1
+        text: root.text
+
 <HomeScreen>:
     BoxLayout:
         orientation: "horizontal"
@@ -60,21 +68,8 @@
                 do_scroll_y: True
 
                 GridLayout:
+                    id: home_widget_list
                     cols: 2
+                    size_hint_y: None
+                    height: self.minimum_height
                     spacing: dp(12)
-
-                    Label:
-                        color: 0, 0, 0, 1
-                        text: "Something something"
-
-                    Label:
-                        color: 0, 0, 0, 1
-                        text: "Something something"
-
-                    Label:
-                        color: 0, 0, 0, 1
-                        text: "Something something"
-
-                    Label:
-                        color: 0, 0, 0, 1
-                        text: "Something something"

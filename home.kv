@@ -26,11 +26,23 @@
                     size: self.size
 
             Button:
-                text: "Menu"
+                text: ""
                 size_hint_y: None
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
+                canvas.after:
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y + dp(7)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(1.5)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(10)
+                        size: dp(24), dp(3)
                 on_release:
                     root.ids.sidebar.width = dp(180) if root.ids.sidebar.width < dp(100) else dp(72)
                     root.ids.settingsButton.opacity = 1 if root.ids.settingsButton.opacity == 0 else 0

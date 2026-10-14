@@ -1,13 +1,22 @@
 #:kivy 1.0.9
 
+<HomeWidget>:
+    size_hint_y: None
+    height: dp(120)
+
+    Label:
+        color: 0, 0, 0, 1
+        text: root.text
+
 <HomeScreen>:
     BoxLayout:
         orientation: "horizontal"
 
         BoxLayout:
+            id: sidebar
             orientation: "vertical"
             size_hint_x: None
-            height: dp(72)
+            width: dp(72)
 
             canvas.before:
                 Color:
@@ -17,11 +26,37 @@
                     size: self.size
 
             Button:
-                text: "Settings"
+                text: ""
                 size_hint_y: None
-                width: dp(48)
+                height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
+                canvas.after:
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y + dp(7)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(1.5)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(10)
+                        size: dp(24), dp(3)
+                on_release:
+                    root.ids.sidebar.width = dp(180) if root.ids.sidebar.width < dp(100) else dp(72)
+                    root.ids.settingsButton.opacity = 1 if root.ids.settingsButton.opacity == 0 else 0
+                    root.ids.settingsButton.disabled = False if root.ids.settingsButton.disabled == True else True
+
+            Button:
+                id: settingsButton
+                text: "Settings"
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                opacity: 0
+                disabled: True
                 on_release:
                     root.manager.transition.direction = 'right'
                     root.manager.current = "settings"
@@ -39,23 +74,14 @@
                 size_hint_y: None
                 height: dp(6)
                 color: 0, 0, 0, 1
+            
+            ScrollView:
+                do_scroll_x: False
+                do_scroll_y: True
 
-            GridLayout:
-                cols: 2
-                spacing: dp(12)
-
-                Label:
-                    color: 0, 0, 0, 1
-                    text: "Something something"
-
-                Label:
-                    color: 0, 0, 0, 1
-                    text: "Something something"
-
-                Label:
-                    color: 0, 0, 0, 1
-                    text: "Something something"
-
-                Label:
-                    color: 0, 0, 0, 1
-                    text: "Something something"
+                GridLayout:
+                    id: home_widget_list
+                    cols: 2
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(12)

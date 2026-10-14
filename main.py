@@ -1,25 +1,75 @@
 #!/usr/bin/env python
 import sys
+from kivy.config import Config
+Config.set('graphics', 'resizable', '0')
+Config.set('graphics', 'width', '800')
+Config.set('graphics', 'height', '480')
+from turtle import width
 from kivy.app import App
 from kivy.uix.widget import Widget
 from kivy.uix.screenmanager import Screen, ScreenManager
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.lang import Builder
-from kivy.config import Config
 from kivy.uix.gridlayout import GridLayout
 from kivy.core.window import Window
+from kivy.metrics import dp
+from kivy.uix.spinner import Spinner
+from kivy.properties import ObjectProperty, StringProperty
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
-Config.set('graphics', 'resizable', '0')
-Config.set('graphics', 'width', '800')
-Config.set('graphics', 'height', '480')
+
+class SettingRow(BoxLayout):
+    title = StringProperty("")
+    home_widget = ObjectProperty(None, allownone=True)
+
+    def remove_setting(self):
+        if self.home_widget is not None:
+            home_screen = App.get_running_app().root.get_screen("home")
+            home_screen.remove_home_widget(self.home_widget)
+            self.home_widget = None
+        if self.parent:
+            self.parent.remove_widget(self)
+
+    def on_spinner_text(self, text, values):
+        if text not in values:
+            return
+        home_screen = App.get_running_app().root.get_screen("home")
+        if self.home_widget is None:
+            self.home_widget = home_screen.add_home_widget(text)
+            self.ids.setting_row_label.text = text
+        else:
+            self.home_widget.text = text
+            self.ids.setting_row_label.text = text
+
+class HomeWidget(BoxLayout):
+    text = StringProperty("")
 
 class HomeScreen(Screen):
-    pass
+    def on_pre_enter(self, *args):
+        self.ids.sidebar.width = dp(72)
+        self.ids.settingsButton.opacity = 0
+        self.ids.settingsButton.disabled = True
+
+    def add_home_widget(self, text):
+        widget = HomeWidget(text=text)
+        self.ids.home_widget_list.add_widget(widget)
+        return widget
+
+    def remove_home_widget(self, widget):
+        self.ids.home_widget_list.remove_widget(widget)
+
+    def change_widget_size(self, widget):
+        if widget.size_hint_x == 0.5:
+            widget.size_hint_x = 0.8
+        else:
+            widget.size_hint_x = 0.5
 
 class SettingsScreen(Screen):
-    pass
+    def add_setting(self):
+        self.ids.settings_list.add_widget(
+            SettingRow()
+        )
 
 class TunaCar(App):
     def build(self):

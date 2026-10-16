@@ -15,7 +15,7 @@ from kivy.uix.gridlayout import GridLayout
 from kivy.core.window import Window
 from kivy.metrics import dp
 from kivy.uix.spinner import Spinner
-from kivy.properties import ObjectProperty, StringProperty
+from kivy.properties import NumericProperty, ObjectProperty, StringProperty
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
@@ -50,6 +50,10 @@ class HomeScreen(Screen):
         self.ids.sidebar.width = dp(72)
         self.ids.settingsButton.opacity = 0
         self.ids.settingsButton.disabled = True
+        self.ids.brightnessSlider.opacity = 0
+        self.ids.brightnessSlider.disabled = True
+        self.ids.brightnessSliderLabel.opacity = 0
+        self.ids.brightnessSliderLabel.disabled = True
 
     def add_home_widget(self, text):
         widget = HomeWidget(text=text)
@@ -65,13 +69,23 @@ class HomeScreen(Screen):
         else:
             widget.size_hint_x = 0.5
 
+    # TODO: Implement the turn_off method to control the device's power state
+    def turn_off(self):
+        pass
+
 class SettingsScreen(Screen):
     def add_setting(self):
         self.ids.settings_list.add_widget(
             SettingRow()
         )
 
+    # TODO: Implement the turn_off method to control the device's power state
+    def turn_off(self):
+        pass
+
 class TunaCar(App):
+    brightness = NumericProperty(5)
+
     def build(self):
         Builder.load_file("home.kv")
         Builder.load_file("settings.kv")

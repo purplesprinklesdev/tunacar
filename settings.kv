@@ -62,18 +62,56 @@
                         size_hint_x: 0.5
                         on_text: #TODO
 
-        Button:
-            text: "Add setting"
-            size_hint_y: None
-            height: dp(48)
-            on_release: root.add_setting()
+                BoxLayout:
+                    size_hint_y: None
+                    height: dp(48)
 
-        Button:
-            text: "Back to dashboard"
+                    Label:
+                        id: brightnessSliderLabel
+                        color: 0, 0, 0, 1
+                        size_hint_x: 0.5
+                        height: dp(56)
+                        text: f"Screen Brightness: {app.brightness}"
+
+                    Slider:
+                        id: brightnessSlider
+                        size_hint_x: 0.5
+                        height: dp(56)
+                        value_track: True
+                        value_track_color: 0.35, 0.35, 0.35, 1
+                        min: 1
+                        max: 5
+                        step: 1
+                        value: app.brightness
+                        orientation: 'horizontal'
+                        on_value: app.brightness = self.value
+
+        BoxLayout:
+            padding: dp(16)
+            spacing: dp(12)
             size_hint_y: None
-            height: dp(48)
-            background_normal: ""
-            background_color: 0.47, 0.69, 0.83, 1
-            on_release:
-                root.manager.transition.direction = 'left'
-                root.manager.current = "home"
+
+            Button:
+                id: powerButton
+                size_hint_y: None
+                height: dp(48)
+                background_normal: ""
+                background_color: 1, 0.40, 0.40, 1
+                text:"Off"
+                on_release: root.turn_off()
+
+            Button:
+                text: "Add setting"
+                size_hint_y: None
+                height: dp(48)
+                on_release: root.add_setting()
+
+            Button:
+                text: "Back to dashboard"
+                size_hint_y: None
+                height: dp(48)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                on_release:
+                    root.manager.transition.direction = 'left'
+                    root.manager.current = "home"

@@ -1,37 +1,63 @@
+import pint
+
+from bc import bc
+from src.data.DataTypes import OBDQueryable, Pollable
 
 
-# TODO: Implement 
-def request_pid(mode, pid):
-    return 0
+def request_instant(data: OBDQueryable):
+    """Request the instantaneous value of this data point from the repository
+    ## Parameters
+     - data: The data type to request
+    ## Returns
+    The current value of data
+    """
+    return bc.request_instant(data)
 
-# TODO: Implement 
+def request_historical(data: Pollable, timescale: pint.Quantity, resolution: int):
+    """Request historical data points of the provided type from the repository
+    ## Parameters
+     - data: The data type to request
+     - Relative to current time, how far back the oldest data point should be
+     - Number of data points to request
+    ## Returns
+    A list of type data, containing in order the data points requested
+    """
+    return bc.request_historical(data, timescale, resolution)
+
+# TODO: Implement
 def clear_dtc(pid):
-    return True
+    """Request to clear a DTC
+    ## Parameters
+     - pid: The pid of the DTC to clear
+    ## Returns
+    True if the clear was successful, False if not
+    """
+    return False
 
-# TODO: Implement 
+# TODO: Implement
 #def poll_alerts():
 #    return 0
 
-# TODO: Implement 
+# TODO: Implement
 def bt_connection_status():
     return 0;
 
-# TODO: Implement 
+# TODO: Implement
 def bt_open():
     return True;
 
-# TODO: Implement 
+# TODO: Implement
 def bt_close():
     return True;
 
-# TODO: Implement 
+# TODO: Implement
 def db_connection_status():
     return 0;
 
-# TODO: Implement 
+# TODO: Implement
 def db_open():
     return True;
 
-# TODO: Implement 
+# TODO: Implement
 def db_close():
     return True;

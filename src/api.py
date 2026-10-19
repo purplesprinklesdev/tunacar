@@ -1,6 +1,6 @@
 import pint
 
-from bc import bc
+from bc import bc, poller
 from src.data.DataTypes import OBDQueryable, Pollable
 
 
@@ -37,6 +37,25 @@ def clear_dtc(pid):
 # TODO: Implement
 #def poll_alerts():
 #    return 0
+
+def start_polling(type: poller.PollerType):
+    """Start the polling service for type
+    ## Parameters
+     - type: The type of polling service to start
+    ## Returns
+    True if the service started, False if not
+    Returns False if
+    """
+    return poller.start_polling(type)
+
+def stop_polling(type: poller.PollerType):
+    """Start the polling service for type
+    ## Parameters
+     - type: The type of polling service to start
+    ## Returns
+    True if the service started, False if not
+    """
+    return poller.stop_polling(type)
 
 # TODO: Implement
 def bt_connection_status():

@@ -3,7 +3,6 @@ import time
 
 import obd
 import pint
-import poller
 from obd import OBDCommand
 
 from ..data.DataTypes import DBWriteable, OBDQueryable, Pollable
@@ -66,11 +65,3 @@ def db_open():
 # TODO: Implement
 def db_close():
     return True;
-
-def start_polling_dtc():
-    dtc_poller = poller.Poller(get_dtc)
-    dtc_poller.start()
-
-def stop_polling_dtc():
-    dtc_poller = poller.Poller(get_dtc)
-    dtc_poller.start()

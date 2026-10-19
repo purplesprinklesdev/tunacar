@@ -1,7 +1,8 @@
 import pint
 
 from bc import bc, poller
-from src.data.DataTypes import OBDQueryable, Pollable
+from src import defaults
+from src.data.DataTypes import DBWriteable, OBDQueryable
 
 
 def request_instant(data: OBDQueryable):
@@ -13,7 +14,7 @@ def request_instant(data: OBDQueryable):
     """
     return bc.request_instant(data)
 
-def request_historical(data: Pollable, timescale: pint.Quantity, resolution: int):
+def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: int):
     """Request historical data points of the provided type from the repository
     ## Parameters
      - data: The data type to request
@@ -38,22 +39,23 @@ def clear_dtc(pid):
 #def poll_alerts():
 #    return 0
 
-def start_polling(type: poller.PollerType):
+def start_polling(type: DBWriteable, frequency: float = defaults.POLLING_FREQUENCY):
     """Start the polling service for type
     ## Parameters
      - type: The type of polling service to start
+     - frequency: How long to wait between polls
     ## Returns
     True if the service started, False if not
-    Returns False if
+    Returns False if this poll has already started
     """
-    return poller.start_polling(type)
+    return poller.start_polling(type, frequency)
 
-def stop_polling(type: poller.PollerType):
+def stop_polling(type: DBWriteable):
     """Start the polling service for type
     ## Parameters
-     - type: The type of polling service to start
+     - type: The type of polling service to stop
     ## Returns
-    True if the service started, False if not
+    True if the service stopped, False if it didn't exist
     """
     return poller.stop_polling(type)
 
@@ -69,14 +71,11 @@ def bt_open():
 def bt_close():
     return True;
 
-# TODO: Implement
 def db_connection_status():
-    return 0;
+    return bc.db_connection_status();
 
-# TODO: Implement
-def db_open():
-    return True;
+def db_open(db_path: str = defaults.DB_PATH):
+    return bc.db_open(db_path);
 
-# TODO: Implement
 def db_close():
-    return True;
+    return bc.db_close();

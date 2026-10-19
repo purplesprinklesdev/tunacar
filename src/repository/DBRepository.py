@@ -6,8 +6,8 @@ from data.DataTypes import DBWriteable
 
 _con = None
 
-def dbCreate(record: DBWriteable) -> bool:
-    if not dbConnectionStatus():
+def db_create(record: DBWriteable) -> bool:
+    if not db_connection_status():
         return False
     try:
         table_name = record.table
@@ -22,30 +22,30 @@ def dbCreate(record: DBWriteable) -> bool:
         return False
 
 # Read instantaenous value
-def dbReadInstant(record: DBWriteable):
-    if not dbConnectionStatus():
+def db_read_instant(record: DBWriteable):
+    if not db_connection_status():
         return None
     cur = _con.cursor()
     res = cur.execute(f"SELECT * FROM {record.table} ORDER BY timestamp DESC LIMIT 1")
     return res.fetchone()
 
-def dbReadOneInRange(record: DBWriteable, upper_bound, lower_bound):
-    if not dbConnectionStatus():
+def db_read_one_in_range(record: DBWriteable, lower_bound, upper_bound):
+    if not db_connection_status():
         return None
     cur = _con.cursor()
     res = cur.execute(f"SELECT * FROM {record.table} WHERE timestamp BETWEEN {lower_bound} AND {upper_bound} LIMIT 1")
     return res.fetchone()
 
-def dbUpdate():
+def db_update():
     pass
 
-def dbDelete():
+def db_delete():
     pass
 
-def dbConnectionStatus() -> bool:
+def db_connection_status() -> bool:
     return _con is not None
 
-def dbOpen(db_path: str) -> bool:
+def db_open(db_path: str) -> bool:
     try:
         _con = sqlite3.connect(db_path)
         return True
@@ -53,7 +53,7 @@ def dbOpen(db_path: str) -> bool:
         _con = None
         return False
 
-def dbClose():
-    if dbConnectionStatus():
+def db_close():
+    if db_connection_status():
         _con.close()
         _con = None

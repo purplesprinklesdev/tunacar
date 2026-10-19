@@ -1,47 +1,56 @@
 
 import sched
 import time
-from enum import Enum
 
 from src.bc import bc
+from src.data.DataTypes import QueryableAndWriteable
 
-GET_DTC_POLLING_RATE_SECS = 5
+#from typing_extensions import overload
+
+def poll_job(type: QueryableAndWriteable):
+    data = bc.request_instant(type)
+    # call db repo, save data
+    return 0
 
 class Poller:
-    def __init__(self, job):
+    def __init__(self, type, frequency):
         self._scheduler = sched.scheduler(time.time, time.sleep)
-        self.job = job
+        self.frequency = frequency
+        self.type = type
 
     def start(self):
-        self._event = self._scheduler.enter(GET_DTC_POLLING_RATE_SECS, 1, self._run_job)
+        self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
 
     def stop(self):
         self._scheduler.cancel(self._event)
 
     def _run_job(self):
-        self.job()
+        poll_job(self.type)
         self.last_poll_timestamp = time.time()
-        self._event = self._scheduler.enter(GET_DTC_POLLING_RATE_SECS, 1, self._run_job)
+        self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
         return 0
-
-class PollerType(Enum):
-    GET_DTC = bc.get_dtc
 
 pollers = {}
 
-def start_polling(type: PollerType):
-    if type.name in pollers:
+def start_polling(type, frequency: float):
+    if is_poller_running(type):
         return False
     else:
-        poller = Poller(type.value)
+        poller = Poller(type, frequency)
         poller.start()
-        pollers.update({type.name: poller})
+        pollers.update({type.__class__.__name__: poller})
         return True
 
-def stop_polling(type: PollerType):
-    poller = pollers.pop(type.name, None)
+def stop_polling(type):
+    poller = pollers.pop(type.__class__.__name__, None)
     if poller is None:
         return False
     else:
         poller.stop()
         return True
+
+def is_poller_running(type):
+    return type.__class__.__name__ in pollers
+
+def get_poller(type):
+    return pollers.get(type.__class__.__name__, None)

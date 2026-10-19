@@ -8,7 +8,6 @@ from .DBTable import DBTable
 
 
 class OBDQueryable(Protocol):
-    id: str
     command: OBDCommand
     quantity: Quantity
 
@@ -16,10 +15,10 @@ class DBWriteable(Protocol):
     table: DBTable
     quantity: Quantity
 
-class Pollable(Protocol):
+class QueryableAndWriteable(Protocol):
     command: OBDCommand
     table: DBTable
-    frequency: Quantity
+    quantity: Quantity
 
 class Speed:
     command = obd.commands.SPEED

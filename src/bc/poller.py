@@ -4,13 +4,13 @@ import time
 
 from src.bc import bc
 from src.data.DataTypes import QueryableAndWriteable
+from src.repository import DBRepository
 
 #from typing_extensions import overload
 
 def poll_job(type: QueryableAndWriteable):
     data = bc.request_instant(type)
-    # call db repo, save data
-    return 0
+    DBRepository.db_create(data)
 
 class Poller:
     def __init__(self, type, frequency):
@@ -28,7 +28,6 @@ class Poller:
         poll_job(self.type)
         self.last_poll_timestamp = time.time()
         self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
-        return 0
 
 pollers = {}
 

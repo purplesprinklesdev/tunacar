@@ -13,7 +13,7 @@ class Repository:
             return False
         try:
             table_name = record.table
-            val = record.quantity
+            val = str(record.quantity)  # Convert Quantity into storeable string
 
             query = f"INSERT INTO {table_name} (value, timestamp) VALUES (?, DATETIME('now'))"
             cur = self.con.cursor()
@@ -23,16 +23,21 @@ class Repository:
         except (sqlite3.Error, AttributeError):
             return False
 
+    def row_to_quantity(self, row: tuple):
+        if not row or row[0] is None:
+            return None
+        return Quantity(row[0])
+
     # Read instantaenous value
     def dbReadInstant(self, record: DBWriteable):
         cur = self.con.cursor()
         res = cur.execute(f"SELECT * FROM {record.table} ORDER BY timestamp DESC LIMIT 1")
-        return res.fetchone()
+        return self.row_to_quantity(res.fetchone())
 
     def dbReadOneInRange(self, record: DBWriteable, upper_bound, lower_bound):
         cur = self.con.cursor()
         res = cur.execute(f"SELECT * FROM {record.table} WHERE timestamp BETWEEN {lower_bound} AND {upper_bound} LIMIT 1")
-        return res.fetchone()
+        return self.row_to_quantity(res.fetchone())
 
     def dbUpdate():
         pass

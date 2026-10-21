@@ -2,14 +2,12 @@
 import sched
 import time
 
-from src.bc import bc
 from src.data.DataTypes import QueryableAndWriteable
-from src.repository import DBRepository
+from src.repository import BTRepository, DBRepository
 
-#from typing_extensions import overload
 
 def poll_job(type: QueryableAndWriteable):
-    data = bc.request_instant(type)
+    data = BTRepository.query(type)
     DBRepository.db_create(data)
 
 class Poller:

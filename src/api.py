@@ -3,6 +3,7 @@ import pint
 from bc import bc, poller
 from src import defaults
 from src.data.DataTypes import DBWriteable, OBDQueryable
+from src.data.DTCCommand import DTCCommand
 
 
 def request_instant(data: OBDQueryable):
@@ -25,18 +26,22 @@ def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: 
     """
     return bc.request_historical(data, timescale, resolution)
 
-# TODO: Implement
-def clear_dtc(pid):
-    """Request to clear a DTC
-    ## Parameters
-     - pid: The pid of the DTC to clear
+def get_dtc():
+    """Request all thrown DTCs
+    ## Returns
+    A list of tuples where the first element is the code and the second element is the message
+    """
+    return bc.query_dtc(DTCCommand.GET_DTC)
+
+def clear_dtc():
+    """Request to clear all DTCs
     ## Returns
     True if the clear was successful, False if not
     """
-    return False
+    return bc.query_dtc(DTCCommand.CLEAR_DTC)
 
 # TODO: Implement
-#def poll_alerts():
+#def get_alerts():
 #    return 0
 
 def start_polling(type: DBWriteable, frequency: float = defaults.POLLING_FREQUENCY):
@@ -59,23 +64,20 @@ def stop_polling(type: DBWriteable):
     """
     return poller.stop_polling(type)
 
-# TODO: Implement
 def bt_connection_status():
-    return 0;
+    return bc.bt_connection_status()
 
-# TODO: Implement
 def bt_open():
-    return True;
+    return bc.bt_open()
 
-# TODO: Implement
 def bt_close():
-    return True;
+    return bc.bt_close()
 
 def db_connection_status():
-    return bc.db_connection_status();
+    return bc.db_connection_status()
 
 def db_open(db_path: str = defaults.DB_PATH):
-    return bc.db_open(db_path);
+    return bc.db_open(db_path)
 
 def db_close():
-    return bc.db_close();
+    return bc.db_close()

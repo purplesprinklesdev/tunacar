@@ -1,23 +1,19 @@
 
 import time
 
-import obd
 import pint
-from obd import OBDCommand
 
 from src import defaults
 from src.bc.poller import get_poller
 from src.data.DataTypes import DBWriteable, OBDQueryable
 from src.data.UnitSystem import metric
-from src.repository import DBRepository
+from src.repository import BTRepository, DBRepository
 
 FUZZ_FACTOR_SCALE = 0.8
 Q_ = metric.Quantity
 
-# TODO: Implement
 def request_instant(data: OBDQueryable):
-    # request from bt repository
-    return 0
+    return BTRepository.query(data)
 
 def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int):
     poller = get_poller(data_type)
@@ -37,31 +33,23 @@ def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolut
 
     return result
 
-# TODO: Implement
-def clear_dtc():
-    # send obd.commands.CLEAR_DTC in the repo
-    return True
+def query_dtc(command: BTRepository.DTCCommand):
+    return BTRepository.query_dtc(command)
 
-# TODO: Implement
 def bt_connection_status():
-    return 0;
+    return BTRepository.bt_connection_status()
 
-# TODO: Implement
 def bt_open():
-    return True;
+    return BTRepository.bt_open()
 
-# TODO: Implement
 def bt_close():
-    return True;
+    return BTRepository.bt_close()
 
-# TODO: Implement
 def db_connection_status():
     return DBRepository.db_connection_status()
 
-# TODO: Implement
 def db_open(db_path: str):
     return DBRepository.db_open(db_path)
 
-# TODO: Implement
 def db_close():
     return DBRepository.db_close()

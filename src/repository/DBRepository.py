@@ -21,11 +21,6 @@ def db_create(record: DBWriteable) -> bool:
     except (sqlite3.Error, AttributeError):
         return False
 
-def _row_to_quantity(row: tuple):
-    if not row or row[0] is None:
-        return None
-    return Quantity(row[0])
-
 # Read instantaenous value
 def db_read_instant(record: DBWriteable):
     if not db_connection_status():
@@ -62,3 +57,8 @@ def db_close():
     if db_connection_status():
         _con.close()
         _con = None
+
+def _row_to_quantity(row: tuple):
+    if not row or row[0] is None:
+        return None
+    return Quantity(row[0])

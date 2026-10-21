@@ -21,31 +21,78 @@ Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
 class SettingRow(BoxLayout):
     title = StringProperty("")
-    home_widget = ObjectProperty(None, allownone=True)
+    page_name = StringProperty("home")
+    page_widget = ObjectProperty(None, allownone=True)
 
     def remove_setting(self):
-        if self.home_widget is not None:
-            home_screen = App.get_running_app().root.get_screen("home")
-            home_screen.remove_home_widget(self.home_widget)
-            self.home_widget = None
+        if self.page_widget is not None:
+            page = App.get_running_app().root.get_screen(self.page_name)
+            page.remove_page_widget(self.page_widget)
+            self.page_widget = None
         if self.parent:
             self.parent.remove_widget(self)
 
     def on_spinner_text(self, text, values):
         if text not in values:
             return
-        home_screen = App.get_running_app().root.get_screen("home")
-        if self.home_widget is None:
-            self.home_widget = home_screen.add_home_widget(text)
-            self.ids.setting_row_label.text = text
-        else:
-            self.home_widget.text = text
-            self.ids.setting_row_label.text = text
+        page = App.get_running_app().root.get_screen(self.page_name)
+        self.page_widget = page.set_page_widget(self.page_widget, text)
+        self.ids.setting_row_label.text = text
+
+class WidgetSettingsPanel(BoxLayout):
+    page_name = StringProperty("home")
+
+    def add_setting(self, widget_name=None):
+        row = SettingRow(page_name=self.page_name)
+        self.ids.settings_list.add_widget(row)
+        if widget_name is not None:
+            row.ids.widget_spinner.text = widget_name
+        return row
 
 class HomeWidget(BoxLayout):
     text = StringProperty("")
 
-class HomeScreen(Screen):
+class PCodeWidget(BoxLayout):
+    text = StringProperty("")
+
+class CCodeWidget(BoxLayout):
+    text = StringProperty("")
+
+class BCodeWidget(BoxLayout):
+    text = StringProperty("")
+
+class UCodeWidget(BoxLayout):
+    text = StringProperty("")
+
+class WidgetPage(Screen):
+    widget_types = {
+        "HomeWidget": HomeWidget,
+        "Powertrain and Engine": PCodeWidget,
+        "Chassis and Dynamics": CCodeWidget,
+        "Body and Comfort": BCodeWidget,
+        "Network": UCodeWidget,
+    }
+
+    def set_page_widget(self, current_widget, widget_name):
+        widget_type = self.widget_types.get(widget_name)
+        if widget_type is None:
+            raise ValueError(f"Unknown home widget type: {widget_name}")
+
+        if isinstance(current_widget, widget_type):
+            current_widget.text = widget_name
+            return current_widget
+
+        if current_widget is not None:
+            self.remove_page_widget(current_widget)
+
+        widget = widget_type(text=widget_name)
+        self.ids.home_widget_list.add_widget(widget)
+        return widget
+
+    def remove_page_widget(self, widget):
+        self.ids.home_widget_list.remove_widget(widget)
+
+class HomeScreen(WidgetPage):
     def on_pre_enter(self, *args):
         self.ids.sidebar.width = dp(72)
         self.ids.settingsButton.opacity = 0
@@ -54,14 +101,6 @@ class HomeScreen(Screen):
         self.ids.brightnessSlider.disabled = True
         self.ids.brightnessSliderLabel.opacity = 0
         self.ids.brightnessSliderLabel.disabled = True
-
-    def add_home_widget(self, text):
-        widget = HomeWidget(text=text)
-        self.ids.home_widget_list.add_widget(widget)
-        return widget
-
-    def remove_home_widget(self, widget):
-        self.ids.home_widget_list.remove_widget(widget)
 
     def change_widget_size(self, widget):
         if widget.size_hint_x == 0.5:
@@ -73,12 +112,32 @@ class HomeScreen(Screen):
     def turn_off(self):
         pass
 
-class SettingsScreen(Screen):
-    def add_setting(self):
-        self.ids.settings_list.add_widget(
-            SettingRow()
-        )
+class CodeView(WidgetPage):
+    def on_pre_enter(self, *args):
+        self.ids.sidebar.width = dp(72)
+        self.ids.settingsButton.opacity = 0
+        self.ids.settingsButton.disabled = True
+        self.ids.brightnessSlider.opacity = 0
+        self.ids.brightnessSlider.disabled = True
+        self.ids.brightnessSliderLabel.opacity = 0
+        self.ids.brightnessSliderLabel.disabled = True
+    
+    def turn_off(self):
+        pass
 
+class PCodeView(CodeView):
+    pass
+
+class CCodeView(CodeView):
+    pass
+
+class BCodeView(CodeView):
+    pass
+
+class UCodesView(CodeView):
+    pass
+
+class SettingsScreen(Screen):
     # TODO: Implement the turn_off method to control the device's power state
     def turn_off(self):
         pass
@@ -89,11 +148,29 @@ class TunaCar(App):
     def build(self):
         Builder.load_file("home.kv")
         Builder.load_file("settings.kv")
+        Builder.load_file("PCodes.kv")
+        Builder.load_file("CCodes.kv")
+        Builder.load_file("BCodes.kv")
+        Builder.load_file("UCodes.kv")
 
         sm = ScreenManager()
         sm.add_widget(HomeScreen(name='home'))
         sm.add_widget(SettingsScreen(name='settings'))
+        sm.add_widget(PCodeView(name='PCodes'))
+        sm.add_widget(CCodeView(name='CCodes'))
+        sm.add_widget(BCodeView(name='BCodes'))
+        sm.add_widget(UCodesView(name='UCodes'))
         return sm
+
+    def on_start(self):
+        home_settings = self.root.get_screen("settings").ids.home_settings_panel
+        for widget_name in (
+            "Powertrain and Engine",
+            "Chassis and Dynamics",
+            "Body and Comfort",
+            "Network",
+        ):
+            home_settings.add_setting(widget_name)
 
 def helpMenu():
     return 'Test'

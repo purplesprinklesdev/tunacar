@@ -2,11 +2,207 @@
 
 <HomeWidget>:
     size_hint_y: None
-    height: dp(120)
+    height: dp(180)
 
     Label:
         color: 0, 0, 0, 1
         text: root.text
+
+<PCodeWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        text: "This will probably be an image later"
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+        
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Powertrain and Engine"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "left"
+                app.root.current = "PCodes"
+
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+
+<CCodeWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+    
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        text: "This will probably be an image later"
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+        
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Chassis and Dynamics"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "left"
+                app.root.current = "CCodes"
+
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+
+<BCodeWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+    
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        text: "This will probably be an image later"
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+        
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Body and Comfort"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "left"
+                app.root.current = "BCodes"
+
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+
+<UCodeWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+    
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        text: "This will probably be an image later"
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+        
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Network"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "left"
+                app.root.current = "UCodes"
+
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
 
 <HomeScreen>:
     BoxLayout:

@@ -11,8 +11,9 @@
         size_hint_x: 0.5
 
     Spinner:
+        id: widget_spinner
         text: "Choose an option"
-        values: ["Option A", "Option B", "Option C"]
+        values: ["HomeWidget", "Powertrain and Engine", "Chassis and Dynamics", "Body and Comfort", "Network"]
         size_hint_x: 0.4
         on_text: root.on_spinner_text(self.text, self.values)
 
@@ -22,6 +23,27 @@
         background_normal: ""
         background_color: 1, 0.40, 0.40, 1
         on_release: root.remove_setting()
+
+<WidgetSettingsPanel>:
+    orientation: "vertical"
+    spacing: dp(8)
+
+    ScrollView:
+        do_scroll_x: False
+        do_scroll_y: True
+
+        BoxLayout:
+            id: settings_list
+            orientation: "vertical"
+            size_hint_y: None
+            height: self.minimum_height
+            spacing: dp(8)
+
+    Button:
+        text: "Add setting"
+        size_hint_y: None
+        height: dp(48)
+        on_release: root.add_setting()
 
 <SettingsScreen>:
     BoxLayout:
@@ -34,84 +56,114 @@
             text: "Settings"
             font_size: "24sp"
             size_hint_y: None
-            height: dp(48)
+            height: dp(40)
 
-        ScrollView:
-            do_scroll_x: False
-            do_scroll_y: True
+        TabbedPanel:
+            do_default_tab: False
+            tab_width: dp(100)
+            background_image: ""
+            border: [0, 0, 0, 1]
+            background_color: 0.7, 0.7, 0.7, 1
 
-            BoxLayout:
-                id: settings_list
-                orientation: "vertical"
-                size_hint_y: None
-                height: self.minimum_height
-                spacing: dp(8)
-
-                BoxLayout:
-                    size_hint_y: None
-                    height: dp(48)
-
-                    Label:
-                        color: 0, 0, 0, 1
-                        text: "Preferred Units:"
-                        size_hint_x: 0.5
-
-                    Spinner:
-                        text: "Metric"
-                        values: ["Metric", "US"]
-                        size_hint_x: 0.5
-                        on_text: #TODO
+            TabbedPanelItem:
+                text: "General"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
 
                 BoxLayout:
-                    size_hint_y: None
-                    height: dp(48)
+                    orientation: "vertical"
+                    padding: dp(16)
+                    spacing: dp(12)
 
-                    Label:
-                        id: brightnessSliderLabel
-                        color: 0, 0, 0, 1
-                        size_hint_x: 0.5
-                        height: dp(56)
-                        text: f"Screen Brightness: {app.brightness}"
+                    BoxLayout:
+                        size_hint_y: None
+                        height: dp(48)
 
-                    Slider:
-                        id: brightnessSlider
-                        size_hint_x: 0.5
+                        Label:
+                            color: 0, 0, 0, 1
+                            text: "Preferred Units:"
+                            size_hint_x: 0.5
+
+                        Spinner:
+                            text: "Metric"
+                            values: ["Metric", "US"]
+                            size_hint_x: 0.5
+
+                    BoxLayout:
+                        size_hint_y: None
                         height: dp(56)
-                        value_track: True
-                        value_track_color: 0.35, 0.35, 0.35, 1
-                        min: 1
-                        max: 5
-                        step: 1
-                        value: app.brightness
-                        orientation: 'horizontal'
-                        on_value: app.brightness = self.value
+
+                        Label:
+                            id: brightnessSliderLabel
+                            color: 0, 0, 0, 1
+                            size_hint_x: 0.5
+                            text: f"Screen Brightness: {app.brightness}"
+
+                        Slider:
+                            id: brightnessSlider
+                            size_hint_x: 0.5
+                            value_track: True
+                            value_track_color: 0.35, 0.35, 0.35, 1
+                            min: 1
+                            max: 5
+                            step: 1
+                            value: app.brightness
+                            orientation: "horizontal"
+                            on_value: app.brightness = self.value
+
+            TabbedPanelItem:
+                text: "Home"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
+                WidgetSettingsPanel:
+                    id: home_settings_panel
+                    page_name: "home"
+
+            TabbedPanelItem:
+                text: "Powertrain"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
+                WidgetSettingsPanel:
+                    page_name: "PCodes"
+
+            TabbedPanelItem:
+                text: "Chassis"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
+                WidgetSettingsPanel:
+                    page_name: "CCodes"
+
+            TabbedPanelItem:
+                text: "Body"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
+                WidgetSettingsPanel:
+                    page_name: "BCodes"
+
+            TabbedPanelItem:
+                text: "Network"
+                background_normal: ""
+                background_color: 0.7, 0.7, 0.7, 1
+                WidgetSettingsPanel:
+                    page_name: "UCodes"
 
         BoxLayout:
-            padding: dp(16)
-            spacing: dp(12)
             size_hint_y: None
+            height: dp(48)
+            spacing: dp(12)
 
             Button:
                 id: powerButton
-                size_hint_y: None
-                height: dp(48)
+                size_hint_x: 0.4
                 background_normal: ""
                 background_color: 1, 0.40, 0.40, 1
-                text:"Off"
+                text: "Off"
                 on_release: root.turn_off()
 
             Button:
-                text: "Add setting"
-                size_hint_y: None
-                height: dp(48)
-                on_release: root.add_setting()
-
-            Button:
                 text: "Back to dashboard"
-                size_hint_y: None
-                height: dp(48)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 on_release:
-                    root.manager.transition.direction = 'left'
+                    root.manager.transition.direction = "left"
                     root.manager.current = "home"

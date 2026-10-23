@@ -24,7 +24,11 @@ from datetime import date, timedelta, datetime
 # connecting to backend!
 import os
 from src import api, defaults
+from src.data.DataTypes import FuelLevel
+from src.data.DataTypes import Speed
+from src.data.UnitSystem import metric
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
+Q_ = metric.Quantity
 
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
@@ -201,7 +205,7 @@ class TimeGraph(Graph):
 
     def _update_labels(self):
         xlabels = self._x_grid_label
-        # set the font first so Graph measures the labels at the right size
+
         for label in xlabels:
             label.font_size = self.x_tick_font_size or self.font_size
         result = super()._update_labels()
@@ -228,7 +232,7 @@ class TimeGraph(Graph):
                              min(center, self.right - self.padding - foot_width / 2.))
                 label.x = int(center - label.width / 2.)
                 label.y = int(base_y + (foot_height - label.height) / 2.)
-            # two-line labels are taller than Graph planned for, so push the plot up
+            # two-line labels are taller so push the entire plot up
             if tallest > one_line_height:
                 result = (result[0], result[1] + tallest - one_line_height,
                           result[2], result[3])
@@ -244,6 +248,8 @@ class FuelGraphView(CodeView):
         self.t = 0
         self.plot = LinePlot(color=[0.47, 0.69, 0.83, 1], line_width=2)
         self.ids.fuel_graph.add_plot(self.plot)
+        self.fuel = FuelLevel()
+        api.start_polling(self.fuel, 30)
         self.load_history()
         self.refresh_graph()
 
@@ -255,6 +261,8 @@ class FuelGraphView(CodeView):
 
     def update_graph(self, dt):
         value = self.read_fuel_rate()
+        if value is None:
+            return
         self.t += 1
         # add the sample to today's running average
         today = date.today()
@@ -267,18 +275,22 @@ class FuelGraphView(CodeView):
         self.refresh_graph()
 
     def load_history(self):
-        # IMPORT AACTUAL DATA HERE!
         today = date.today()
         self.daily = {}
         # month = 30 or 31 days
         # 7 * 31 = 217
+        daily_hist = api.request_historical(self.fuel, Q_(220, "day"), 220)
         for i in range(1, 220):
-            self.daily[today - timedelta(days=i)] = (random.uniform(0, 20), 1)
-        # past hours (the current hour makes the 24th tick)
+            if daily_hist[i] is not None:
+                self.daily[today - timedelta(days=i)] = (daily_hist[i].magnitude, 1)
+        # past hours (the current hour is the 24th tick)
         this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
         self.hourly = {}
+        # request!
+        hourly_hist = api.request_historical(self.fuel, Q_(24, "hour"), 24)
         for i in range(1, 24):
-            self.hourly[this_hour - timedelta(hours=i)] = (random.uniform(0, 20), 1)
+            if hourly_hist[i] is not None:
+                self.hourly[this_hour - timedelta(hours=i)] = (hourly_hist[i].magnitude, 1)
 
     def set_time_unit(self, unit):
         self.time_unit = unit
@@ -339,8 +351,10 @@ class FuelGraphView(CodeView):
         self.plot.points = points
 
     def read_fuel_rate(self):
-        # IMPORT ACTUAL DATA
-        return random.uniform(0, 20)
+        self.fuel.quantity = api.request_instant(self.fuel)
+        if self.fuel.quantity is None:
+            return None
+        return self.fuel.quantity.magnitude
     
 class SpeedGraphView(CodeView):
     time_unit = "Day"
@@ -352,6 +366,8 @@ class SpeedGraphView(CodeView):
         self.t = 0
         self.plot = LinePlot(color=[0.47, 0.69, 0.83, 1], line_width=2)
         self.ids.speed_graph.add_plot(self.plot)
+        self.speed = Speed()
+        api.start_polling(self.speed)
         self.load_history()
         self.refresh_graph()
 
@@ -363,6 +379,8 @@ class SpeedGraphView(CodeView):
 
     def update_graph(self, dt):
         value = self.read_speed_rate()
+        if value is None:
+            return
         self.t += 1
         # add the sample to today's running average
         today = date.today()
@@ -375,18 +393,21 @@ class SpeedGraphView(CodeView):
         self.refresh_graph()
 
     def load_history(self):
-        # IMPORT AACTUAL DATA HERE!
         today = date.today()
         self.daily = {}
         # month = 30 or 31 days
         # 7 * 31 = 217
+        daily_hist = api.request_historical(self.speed, Q_(220, "day"), 220)
         for i in range(1, 220):
-            self.daily[today - timedelta(days=i)] = (random.uniform(0, 20), 1)
+            if daily_hist[i] is not None:
+                self.daily[today - timedelta(days=i)] = (daily_hist[i].magnitude, 1)
         # past hours (the current hour makes the 24th tick)
         this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
         self.hourly = {}
+        hourly_hist = api.request_historical(self.speed, Q_(24, "hour"), 24)
         for i in range(1, 24):
-            self.hourly[this_hour - timedelta(hours=i)] = (random.uniform(0, 20), 1)
+            if hourly_hist[i] is not None:
+                self.hourly[this_hour - timedelta(hours=i)] = (hourly_hist[i].magnitude, 1)
 
     def set_time_unit(self, unit):
         self.time_unit = unit
@@ -447,8 +468,10 @@ class SpeedGraphView(CodeView):
         self.plot.points = points
 
     def read_speed_rate(self):
-        # IMPORT ACTUAL DATA
-        return random.uniform(0, 20)
+        self.speed.quantity = api.request_instant(self.speed)
+        if self.speed.quantity is None:
+            return None
+        return self.speed.quantity.magnitude
 
 class CCodeView(CodeView):
     pass
@@ -469,10 +492,10 @@ class TunaCar(App):
     brightness = NumericProperty(5)
 
     def build(self):
-        # if not api.db_open(DB_PATH):
-        #     print("WARNING: could not open database at", DB_PATH)
-        # if not api.bt_open():
-        #     print("WARNING: OBD connection already open or failed")
+        if not api.db_open(DB_PATH):
+            print("WARNING: could not open database at", DB_PATH)
+        if not api.bt_open():
+            print("WARNING: OBD connection already open or failed")
             
         Builder.load_file("home.kv")
         Builder.load_file("settings.kv")
@@ -494,9 +517,9 @@ class TunaCar(App):
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
         return sm
 
-    # def on_stop(self):
-    #     api.bt_close()
-    #     api.db_close()
+    def on_stop(self):
+        api.bt_close()
+        api.db_close()
         
     def on_start(self):
         # grabs all ids from settings for each tab

@@ -115,7 +115,7 @@
                     background_color: 0, 0, 0, 0
                     on_release:
                         app.root.transition.direction = "right"
-                        app.root.current = "home"
+                        app.root.current = "PCodes"
 
                 Label:
                     text: " > Fuel"
@@ -136,10 +136,10 @@
                     id: fuel_graph
                     size_hint_x: 0.75
                     xlabel: "Time (Hours)"
-                    ylabel: "Fuel rate (L/h)"
+                    ylabel: "Fuel level (%)"
                     x_ticks_major: 1
                     font_size: "11sp"
-                    y_ticks_major: 5
+                    y_ticks_major: 20
                     x_grid: True
                     y_grid: True
                     x_grid_label: True
@@ -147,7 +147,7 @@
                     xmin: 0
                     xmax: 6
                     ymin: 0
-                    ymax: 20
+                    ymax: 100
                     padding: 5
                     label_options: {"color": (0, 0, 0, 1)}
                     tick_color: 0, 0, 0, 1

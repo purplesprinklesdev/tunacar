@@ -19,7 +19,7 @@ from kivy.uix.spinner import Spinner
 from kivy.properties import NumericProperty, ObjectProperty, StringProperty, ListProperty
 from kivy.clock import Clock
 from kivy_garden.graph import Graph, LinePlot
-from datetime import date, timedelta
+from datetime import date, timedelta, datetime
 
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
@@ -182,30 +182,51 @@ class PCodeView(CodeView):
 class TimeGraph(Graph):
     # text drawn under each x tick instead of the tick's number
     x_tick_texts = ListProperty([])
+    # font size for the x tick labels ("" = use the graph's font_size)
+    x_tick_font_size = StringProperty("")
+    x_tick_angle = NumericProperty(0)
 
     def on_x_tick_texts(self, *args):
         if self._x_grid_label:
             self._redraw_size()
 
     def _update_labels(self):
-        result = super()._update_labels()
         xlabels = self._x_grid_label
+        # set the font first so Graph measures the labels at the right size
+        for label in xlabels:
+            label.font_size = self.x_tick_font_size or self.font_size
+        result = super()._update_labels()
         texts = self.x_tick_texts
         # only swap the text in if Graph kept its tick labels (it blanks them on overlap)
         if self.x_grid_label and len(xlabels) == len(texts) and any(l.text for l in xlabels):
+            one_line_height = xlabels[0].height
+            tallest = 0
             for label, text in zip(xlabels, texts):
                 center = label.x + label.width / 2.
+                base_y = label.y
+                label.angle = self.x_tick_angle
+                label.halign = "center"
                 label.text = text
                 label.texture_update()
                 label.size = label.texture_size
-                x = center - label.width / 2.
+                if self.x_tick_angle:
+                    foot_width, foot_height = label.height, label.width
+                else:
+                    foot_width, foot_height = label.width, label.height
+                tallest = max(tallest, foot_height)
                 # keep the first/last label inside the graph widget
-                x = max(self.x + self.padding, min(x, self.right - self.padding - label.width))
-                label.x = int(x)
+                center = max(self.x + self.padding + foot_width / 2.,
+                             min(center, self.right - self.padding - foot_width / 2.))
+                label.x = int(center - label.width / 2.)
+                label.y = int(base_y + (foot_height - label.height) / 2.)
+            # two-line labels are taller than Graph planned for, so push the plot up
+            if tallest > one_line_height:
+                result = (result[0], result[1] + tallest - one_line_height,
+                          result[2], result[3])
         return result
 
 class FuelGraphView(CodeView):
-    time_unit = "Days"
+    time_unit = "Day"
     plot = None
 
     def on_kv_post(self, base_widget):
@@ -230,6 +251,10 @@ class FuelGraphView(CodeView):
         today = date.today()
         total, count = self.daily.get(today, (0, 0))
         self.daily[today] = (total + value, count + 1)
+        # and to the current hour's running average
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        total, count = self.hourly.get(this_hour, (0, 0))
+        self.hourly[this_hour] = (total + value, count + 1)
         self.refresh_graph()
 
     def load_history(self):
@@ -240,6 +265,11 @@ class FuelGraphView(CodeView):
         # 7 * 31 = 217
         for i in range(1, 220):
             self.daily[today - timedelta(days=i)] = (random.uniform(0, 20), 1)
+        # past hours (the current hour makes the 24th tick)
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        self.hourly = {}
+        for i in range(1, 24):
+            self.hourly[this_hour - timedelta(hours=i)] = (random.uniform(0, 20), 1)
 
     def set_time_unit(self, unit):
         self.time_unit = unit
@@ -250,40 +280,52 @@ class FuelGraphView(CodeView):
     def get_buckets(self):
         today = date.today()
         buckets = []
-        if self.time_unit == "Weeks":
-            monday = today - timedelta(days=today.weekday())
-            for i in range(6, -1, -1):
-                start = monday - timedelta(weeks=i)
-                buckets.append((f"{start.strftime('%a')} {start.month}/{start.day}",
-                                start, start + timedelta(days=6)))
-        elif self.time_unit == "Months":
-            for i in range(6, -1, -1):
-                year, month = divmod(today.year * 12 + today.month - 1 - i, 12)
-                start = date(year, month + 1, 1)
-                next_year, next_month = divmod(year * 12 + month + 1, 12)
-                end = date(next_year, next_month + 1, 1) - timedelta(days=1)
-                buckets.append((start.strftime('%b'), start, end))
-        else:
-            for i in range(6, -1, -1):
-                day = today - timedelta(days=i)
-                buckets.append((f"{day.strftime('%a')} {day.month}/{day.day}", day, day))
+        # 30 ticks for the past 30 days
+        for i in range(29 if self.time_unit == "Month" else 6, -1, -1):
+            day = today - timedelta(days=i)
+            buckets.append((f"{day.strftime('%a')}. {day.month}/{day.day}", day, day))
+        return buckets
+
+    def get_hour_buckets(self):
+        # last tick is always the current hour/day - it will live update if you're looking at the screen and it changes between hours/days
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        buckets = []
+        for i in range(23, -1, -1):
+            hour = this_hour - timedelta(hours=i)
+            suffix = "AM" if hour.hour < 12 else "PM"
+            buckets.append((f"{hour.hour % 12 or 12}\n{suffix}", hour))
         return buckets
 
     def refresh_graph(self):
-        buckets = self.get_buckets()
+        graph = self.ids.fuel_graph
         points = []
-        for i, (label, start, end) in enumerate(buckets):
-            total = count = 0
-            day = start
-            while day <= end:
-                day_total, day_count = self.daily.get(day, (0, 0))
-                total += day_total
-                count += day_count
-                day += timedelta(days=1)
-            if count:
-                points.append((i, total / count))
-        # x axis: 7 ticks (0-6), labelled with the bucket names
-        self.ids.fuel_graph.x_tick_texts = [b[0] for b in buckets]
+        if self.time_unit == "Day":
+            # 24 ticks, each rep. an hour
+            buckets = self.get_hour_buckets()
+            for i, (label, hour) in enumerate(buckets):
+                total, count = self.hourly.get(hour, (0, 0))
+                if count:
+                    points.append((i, total / count))
+            graph.xmax = 23
+            graph.x_tick_font_size = "9sp"
+            graph.x_tick_angle = 0
+        else:
+            buckets = self.get_buckets()
+            for i, (label, start, end) in enumerate(buckets):
+                total = count = 0
+                day = start
+                while day <= end:
+                    day_total, day_count = self.daily.get(day, (0, 0))
+                    total += day_total
+                    count += day_count
+                    day += timedelta(days=1)
+                if count:
+                    points.append((i, total / count))
+            # 7 ticks, each rep. a day
+            graph.xmax = len(buckets) - 1
+            graph.x_tick_font_size = "9sp" if self.time_unit == "Month" else ""
+            graph.x_tick_angle = 90 if self.time_unit == "Month" else 0
+        graph.x_tick_texts = [b[0] for b in buckets]
         self.points = points
         self.plot.points = points
 

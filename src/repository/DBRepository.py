@@ -2,7 +2,7 @@ import sqlite3
 
 from pint import Quantity
 
-from data.DataTypes import DBWriteable
+from src.data.DataTypes import DBWriteable
 
 _con = None
 

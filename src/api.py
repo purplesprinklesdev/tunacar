@@ -1,6 +1,6 @@
 import pint
 
-from bc import bc, poller
+from src.bc import bc, poller
 from src import defaults
 from src.data.DataTypes import DBWriteable, OBDQueryable
 from src.data.DTCCommand import DTCCommand

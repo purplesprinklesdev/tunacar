@@ -5,7 +5,7 @@ from kivy.config import Config
 Config.set('graphics', 'resizable', '0')
 Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
-from turtle import width
+# from turtle import width
 from kivy.app import App
 from kivy.uix.widget import Widget
 from kivy.uix.screenmanager import Screen, ScreenManager
@@ -20,6 +20,11 @@ from kivy.properties import NumericProperty, ObjectProperty, StringProperty, Lis
 from kivy.clock import Clock
 from kivy_garden.graph import Graph, LinePlot
 from datetime import date, timedelta, datetime
+
+# connecting to backend!
+import os
+from src import api, defaults
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
@@ -153,6 +158,9 @@ class TransmissionWidget(BoxLayout):
     
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
+    
+class SpeedWidget(BoxLayout):
+    text = StringProperty("")
 
 class PCodeView(CodeView):
     widget_types = {
@@ -160,7 +168,8 @@ class PCodeView(CodeView):
             "Engine Performance": EnginePerformanceWidget,
             "Emissions": EmissionsWidget,
             "Transmission": TransmissionWidget,
-            "DriveTrain": DriveTrainWidget
+            "DriveTrain": DriveTrainWidget,
+            "Speed": SpeedWidget
         }
     
     # def set_page_widget(self, current_widget, widget_name):
@@ -332,6 +341,114 @@ class FuelGraphView(CodeView):
     def read_fuel_rate(self):
         # IMPORT ACTUAL DATA
         return random.uniform(0, 20)
+    
+class SpeedGraphView(CodeView):
+    time_unit = "Day"
+    plot = None
+
+    def on_kv_post(self, base_widget):
+        super().on_kv_post(base_widget)
+        self.points = []
+        self.t = 0
+        self.plot = LinePlot(color=[0.47, 0.69, 0.83, 1], line_width=2)
+        self.ids.speed_graph.add_plot(self.plot)
+        self.load_history()
+        self.refresh_graph()
+
+    def on_enter(self, *args):
+        self._update_event = Clock.schedule_interval(self.update_graph, 1)
+
+    def on_leave(self, *args):
+        self._update_event.cancel()
+
+    def update_graph(self, dt):
+        value = self.read_speed_rate()
+        self.t += 1
+        # add the sample to today's running average
+        today = date.today()
+        total, count = self.daily.get(today, (0, 0))
+        self.daily[today] = (total + value, count + 1)
+        # and to the current hour's running average
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        total, count = self.hourly.get(this_hour, (0, 0))
+        self.hourly[this_hour] = (total + value, count + 1)
+        self.refresh_graph()
+
+    def load_history(self):
+        # IMPORT AACTUAL DATA HERE!
+        today = date.today()
+        self.daily = {}
+        # month = 30 or 31 days
+        # 7 * 31 = 217
+        for i in range(1, 220):
+            self.daily[today - timedelta(days=i)] = (random.uniform(0, 20), 1)
+        # past hours (the current hour makes the 24th tick)
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        self.hourly = {}
+        for i in range(1, 24):
+            self.hourly[this_hour - timedelta(hours=i)] = (random.uniform(0, 20), 1)
+
+    def set_time_unit(self, unit):
+        self.time_unit = unit
+        # the spinner fires this while the kv is still loading before plot exists
+        if self.plot is not None:
+            self.refresh_graph()
+
+    def get_buckets(self):
+        today = date.today()
+        buckets = []
+        # 30 ticks for the past 30 days
+        for i in range(29 if self.time_unit == "Month" else 6, -1, -1):
+            day = today - timedelta(days=i)
+            buckets.append((f"{day.strftime('%a')}. {day.month}/{day.day}", day, day))
+        return buckets
+
+    def get_hour_buckets(self):
+        # last tick is always the current hour/day - it will live update if you're looking at the screen and it changes between hours/days
+        this_hour = datetime.now().replace(minute=0, second=0, microsecond=0)
+        buckets = []
+        for i in range(23, -1, -1):
+            hour = this_hour - timedelta(hours=i)
+            suffix = "AM" if hour.hour < 12 else "PM"
+            buckets.append((f"{hour.hour % 12 or 12}\n{suffix}", hour))
+        return buckets
+
+    def refresh_graph(self):
+        graph = self.ids.speed_graph
+        points = []
+        if self.time_unit == "Day":
+            # 24 ticks, each rep. an hour
+            buckets = self.get_hour_buckets()
+            for i, (label, hour) in enumerate(buckets):
+                total, count = self.hourly.get(hour, (0, 0))
+                if count:
+                    points.append((i, total / count))
+            graph.xmax = 23
+            graph.x_tick_font_size = "9sp"
+            graph.x_tick_angle = 0
+        else:
+            buckets = self.get_buckets()
+            for i, (label, start, end) in enumerate(buckets):
+                total = count = 0
+                day = start
+                while day <= end:
+                    day_total, day_count = self.daily.get(day, (0, 0))
+                    total += day_total
+                    count += day_count
+                    day += timedelta(days=1)
+                if count:
+                    points.append((i, total / count))
+            # 7 ticks, each rep. a day
+            graph.xmax = len(buckets) - 1
+            graph.x_tick_font_size = "9sp" if self.time_unit == "Month" else ""
+            graph.x_tick_angle = 90 if self.time_unit == "Month" else 0
+        graph.x_tick_texts = [b[0] for b in buckets]
+        self.points = points
+        self.plot.points = points
+
+    def read_speed_rate(self):
+        # IMPORT ACTUAL DATA
+        return random.uniform(0, 20)
 
 class CCodeView(CodeView):
     pass
@@ -352,6 +469,11 @@ class TunaCar(App):
     brightness = NumericProperty(5)
 
     def build(self):
+        # if not api.db_open(DB_PATH):
+        #     print("WARNING: could not open database at", DB_PATH)
+        # if not api.bt_open():
+        #     print("WARNING: OBD connection already open or failed")
+            
         Builder.load_file("home.kv")
         Builder.load_file("settings.kv")
         Builder.load_file("PCodes.kv")
@@ -359,6 +481,7 @@ class TunaCar(App):
         Builder.load_file("BCodes.kv")
         Builder.load_file("UCodes.kv")
         Builder.load_file("FuelGraph.kv")
+        Builder.load_file("SpeedGraph.kv")
 
         sm = ScreenManager()
         sm.add_widget(HomeScreen(name='home'))
@@ -368,8 +491,13 @@ class TunaCar(App):
         sm.add_widget(BCodeView(name='BCodes'))
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
+        sm.add_widget(SpeedGraphView(name='SpeedGraph'))
         return sm
 
+    # def on_stop(self):
+    #     api.bt_close()
+    #     api.db_close()
+        
     def on_start(self):
         # grabs all ids from settings for each tab
         ids = self.root.get_screen("settings").ids
@@ -387,6 +515,7 @@ class TunaCar(App):
                 "Emissions",
                 "Transmission",
                 "DriveTrain",
+                "Speed"
             ),
         }
         

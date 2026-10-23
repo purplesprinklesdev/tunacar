@@ -1,5 +1,5 @@
-from enum import Enum
 
-class UnitSystem(Enum):
-    METRIC = 'mks'
-    US = 'US'
+import pint
+
+metric = pint.UnitRegistry(system='mks')
+us = pint.UnitRegistry(system='US')

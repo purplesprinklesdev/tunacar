@@ -13,7 +13,7 @@
     Spinner:
         id: widget_spinner
         text: "Choose an option"
-        values: ["HomeWidget", "Powertrain and Engine", "Chassis and Dynamics", "Body and Comfort", "Network"]
+        #values: ["HomeWidget", "Powertrain and Engine", "Chassis and Dynamics", "Body and Comfort", "Network"]
         size_hint_x: 0.4
         on_text: root.on_spinner_text(self.text, self.values)
 
@@ -124,6 +124,7 @@
                 background_normal: ""
                 background_color: 0.7, 0.7, 0.7, 1
                 WidgetSettingsPanel:
+                    id: powertrain_settings_panel
                     page_name: "PCodes"
 
             TabbedPanelItem:

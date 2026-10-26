@@ -44,18 +44,21 @@ def clear_dtc():
 #def get_alerts():
 #    return 0
 
-def start_polling(type: DBWriteable, frequency: float = defaults.POLLING_FREQUENCY):
+def start_polling(type: OBDQueryable, frequency: float = defaults.POLLING_FREQUENCY, write_data: bool = True, callback = None):
     """Start the polling service for type
     ## Parameters
      - type: The type of polling service to start
      - frequency: How long to wait between polls
+     - write_data: True if the poller should write to the DB, this must be
+                   set to False if type does not implement DBWriteable
+     - callback: A callback function to run each time the poll runs
     ## Returns
     True if the service started, False if not
     Returns False if this poll has already started
     """
-    return poller.start_polling(type, frequency)
+    return poller.start_polling(type, frequency, write_data, callback)
 
-def stop_polling(type: DBWriteable):
+def stop_polling(type: OBDQueryable):
     """Start the polling service for type
     ## Parameters
      - type: The type of polling service to stop

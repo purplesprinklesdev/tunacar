@@ -11,7 +11,7 @@ def request_instant(data: OBDQueryable):
     ## Parameters
      - data: The data type to request
     ## Returns
-    The current value of data
+    The current value of data as a pint Quantity
     """
     return bc.request_instant(data)
 
@@ -19,17 +19,18 @@ def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: 
     """Request historical data points of the provided type from the repository
     ## Parameters
      - data: The data type to request
-     - Relative to current time, how far back the oldest data point should be
-     - Number of data points to request
+     - timescale: Relative to current time, how far back the oldest data point should be
+     - resolution: Number of data points to request
     ## Returns
-    A list of type data, containing in order the data points requested
+    A list of pint Quantities, containing in order the data points requested
     """
     return bc.request_historical(data, timescale, resolution)
 
 def get_dtc():
     """Request all thrown DTCs
     ## Returns
-    A list of tuples where the first element is the code and the second element is the message
+    A list of tuples where the first element of each tuple is the code
+    and the second element of each tuple is the message
     """
     return bc.query_dtc(DTCCommand.GET_DTC)
 
@@ -44,7 +45,8 @@ def clear_dtc():
 #def get_alerts():
 #    return 0
 
-def start_polling(type: OBDQueryable, frequency: float = defaults.POLLING_FREQUENCY, write_data: bool = True, callback = None):
+def start_polling(type: OBDQueryable, frequency: float = defaults.POLLING_FREQUENCY,
+                  write_data: bool = True, callback = None):
     """Start the polling service for type
     ## Parameters
      - type: The type of polling service to start
@@ -68,19 +70,49 @@ def stop_polling(type: OBDQueryable):
     return poller.stop_polling(type)
 
 def bt_connection_status():
+    """Get the connection status of the OBD-II Bluetooth Transmitter
+    ## Returns
+    True if a bluetooth connection is established, False if not
+    """
     return bc.bt_connection_status()
 
 def bt_open():
+    """Attempt to connect to the OBD-II Bluetooth Transmitter
+    ## Returns
+    True if the bluetooth connection was sucessfully established,
+    False if the connection failed or if the connection was already open
+    """
     return bc.bt_open()
 
 def bt_close():
+    """Attempt to close the connection to the OBD-II Bluetooth Transmitter
+    ## Returns
+    True if the bluetooth connection was sucessfully closed,
+    False if the close failed or if the connection was already closed
+    """
     return bc.bt_close()
 
 def db_connection_status():
+    """Get the connection status of the database
+    ## Returns
+    True if a database connection is established, False if not
+    """
     return bc.db_connection_status()
 
 def db_open(db_path: str = defaults.DB_PATH):
+    """Attempt to connect to the database
+    ## Parameters
+     - db_path: Filepath to the database
+    ## Returns
+    True if the database connection was sucessfully established,
+    False if the connection failed or if the connection was already open
+    """
     return bc.db_open(db_path)
 
 def db_close():
+    """Attempt to close connection to the database
+    ## Returns
+    True if the database connection was sucessfully closed,
+    False if the close failed or if the connection was already closed
+    """
     return bc.db_close()

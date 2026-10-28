@@ -31,12 +31,16 @@ def get_raw_response(command: obd.OBDCommand):
 def bt_connection_status():
     return _con.is_connected()
 
-def bt_open():
+def bt_open(use_mock: bool = False):
     if bt_connection_status():
         return False
+
+    if use_mock:
+        from mock.mock_obd import MockOBD
+        _con = MockOBD()
     else:
         _con = obd.OBD()
-        return True
+    return True
 
 def bt_close():
     if bt_connection_status():

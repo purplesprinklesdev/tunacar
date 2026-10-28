@@ -67,8 +67,8 @@ def stop_polling(type: DBWriteable):
 def bt_connection_status():
     return bc.bt_connection_status()
 
-def bt_open():
-    return bc.bt_open()
+def bt_open(use_mock: bool = False):
+    return bc.bt_open(use_mock)
 
 def bt_close():
     return bc.bt_close()

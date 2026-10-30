@@ -36,10 +36,6 @@ class DBTable(Enum):
     O2_B2S3 = 'o2_b2s3'
     O2_B2S4 = 'o2_b2s4'
 
-    # Mode 01: run time / distance
-    RUN_TIME = 'run_time'
-    DISTANCE_W_MIL = 'distance_w_mil'
-
     # Mode 01: fuel rail pressures
     FUEL_RAIL_PRESSURE_VAC = 'fuel_rail_pressure_vac'
     FUEL_RAIL_PRESSURE_DIRECT = 'fuel_rail_pressure_direct'
@@ -59,8 +55,6 @@ class DBTable(Enum):
     EGR_ERROR = 'egr_error'
     EVAPORATIVE_PURGE = 'evaporative_purge'
     FUEL_LEVEL = 'fuel_level'
-    WARMUPS_SINCE_DTC_CLEAR = 'warmups_since_dtc_clear'
-    DISTANCE_SINCE_DTC_CLEAR = 'distance_since_dtc_clear'
     EVAP_VAPOR_PRESSURE = 'evap_vapor_pressure'
     BAROMETRIC_PRESSURE = 'barometric_pressure'
 
@@ -92,8 +86,6 @@ class DBTable(Enum):
     ACCELERATOR_POS_E = 'accelerator_pos_e'
     ACCELERATOR_POS_F = 'accelerator_pos_f'
     THROTTLE_ACTUATOR = 'throttle_actuator'
-    RUN_TIME_MIL = 'run_time_mil'
-    TIME_SINCE_DTC_CLEARED = 'time_since_dtc_cleared'
     MAX_MAF = 'max_maf'
     ETHANOL_PERCENT = 'ethanol_percent'
     EVAP_VAPOR_PRESSURE_ABS = 'evap_vapor_pressure_abs'
@@ -108,8 +100,3 @@ class DBTable(Enum):
     OIL_TEMP = 'oil_temp'
     FUEL_INJECT_TIMING = 'fuel_inject_timing'
     FUEL_RATE = 'fuel_rate'
-
-    # Mode 09
-    VIN_MESSAGE_COUNT = 'vin_message_count'
-    CALIBRATION_ID_MESSAGE_COUNT = 'calibration_id_message_count'
-    CVN_MESSAGE_COUNT = 'cvn_message_count'

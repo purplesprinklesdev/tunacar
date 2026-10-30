@@ -11,8 +11,8 @@ Through `bluetoothctl`:
 `pair`
 `trust`
 
-(optional?)
-bind to rfcomm channel 1
+Outside of `bluetoothctl`:
+bind to rfcomm channel
 	`sudo rfcomm bind 0 [MAC] 1`
 
-Then try the test script `bluetoothOBD.py`
+Then try the test script `test/bluetoothOBD.py`

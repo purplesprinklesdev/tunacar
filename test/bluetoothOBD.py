@@ -1,0 +1,32 @@
+# Basic Check if the OBD II Bluetooth Transmitter is functional and the
+# python-obd library can connect to it
+
+import time
+
+import obd
+
+print("Please provide connection path:")
+
+path = input()
+if path == '':
+    connection = obd.OBD() # auto-connects to USB or RF port
+else:
+    connection = obd.OBD(path)
+
+ports = obd.scan_serial()      # return list of valid USB or RF ports
+print(ports)
+
+cmd = obd.commands.SPEED
+
+rpm_cmd = obd.commands.RPM
+
+while True:
+    response = connection.query(cmd)
+    response_rpm = connection.query(rpm_cmd)
+
+    print(response.value)
+    if response.value is not None:
+        print(response.value.to("mph"))
+    print(response_rpm.value)
+    print(' ')
+    time.sleep(1)

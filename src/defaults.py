@@ -1,0 +1,2 @@
+DB_PATH = "tunacar.db"
+POLLING_FREQUENCY = 5

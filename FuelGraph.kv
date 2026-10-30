@@ -115,7 +115,7 @@
                     background_color: 0, 0, 0, 0
                     on_release:
                         app.root.transition.direction = "right"
-                        app.root.current = "home"
+                        app.root.current = "PCodes"
 
                 Label:
                     text: " > Fuel"
@@ -135,11 +135,11 @@
                 TimeGraph:
                     id: fuel_graph
                     size_hint_x: 0.75
-                    xlabel: "Time (days)"
-                    ylabel: "Fuel rate (L/h)"
+                    xlabel: "Time (Hours)"
+                    ylabel: "Fuel level (%)"
                     x_ticks_major: 1
                     font_size: "11sp"
-                    y_ticks_major: 5
+                    y_ticks_major: 20
                     x_grid: True
                     y_grid: True
                     x_grid_label: True
@@ -147,7 +147,7 @@
                     xmin: 0
                     xmax: 6
                     ymin: 0
-                    ymax: 20
+                    ymax: 100
                     padding: 5
                     label_options: {"color": (0, 0, 0, 1)}
                     tick_color: 0, 0, 0, 1
@@ -218,7 +218,7 @@
                                 width: dp(24)
                                 canvas:
                                     Color:
-                                        rgba: 0.47, 0.69, 0.83, 1
+                                        rgba: 1, 0, 0, 1
                                     Rectangle:
                                         pos: self.x, self.center_y - dp(2)
                                         size: self.width, dp(4)
@@ -246,10 +246,10 @@
                             height: dp(20)
                         Spinner:
                             id: time_unit_spinner
-                            text: "Days"
-                            values: ["Days", "Weeks", "Months"]
+                            text: "Day"
+                            values: ["Day", "Week", "Month"]
                             background_normal: ""
                             background_color: 0.47, 0.69, 0.83, 1
                             on_text:
-                                fuel_graph.xlabel = "Time (" + self.text.lower() + ")"
+                                fuel_graph.xlabel = "Time (" + {"Day": "Hours", "Week": "Days", "Month": "Days"}.get(self.text, "Days") + ")"
                                 root.set_time_unit(self.text)

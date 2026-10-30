@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 import sys
+import time
+import subprocess
 import random # remove when we get actual data
 from kivy.config import Config
 Config.set('graphics', 'resizable', '0')
@@ -33,11 +35,14 @@ Q_ = metric.Quantity
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
+emulator = None
+debug = defaults.DEBUG_MODE
+
 class SettingRow(BoxLayout):
     title = StringProperty("")
     page_name = StringProperty("home")
     page_widget = ObjectProperty(None, allownone=True)
-    
+
     # editing settings to not be hardcoded anymore
     def on_kv_post(self, base_widget):
         super().on_kv_post(base_widget)
@@ -144,25 +149,25 @@ class CodeView(WidgetPage):
         self.ids.brightnessSlider.disabled = True
         self.ids.brightnessSliderLabel.opacity = 0
         self.ids.brightnessSliderLabel.disabled = True
-    
+
     def turn_off(self):
         pass
-    
+
 class FuelWidget(BoxLayout):
     text = StringProperty("")
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
-    
+
 class EmissionsWidget(BoxLayout):
     text = StringProperty("")
 
 class TransmissionWidget(BoxLayout):
     text = StringProperty("")
-    
+
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
-    
+
 class SpeedWidget(BoxLayout):
     text = StringProperty("")
 
@@ -175,7 +180,7 @@ class PCodeView(CodeView):
             "DriveTrain": DriveTrainWidget,
             "Speed": SpeedWidget
         }
-    
+
     # self.ids.fuel_widget.label.text(read_fuel_rate())
     # self.ids.speed_widget.label.text(read_speed_rate())
     # def set_page_widget(self, current_widget, widget_name):
@@ -357,7 +362,7 @@ class FuelGraphView(CodeView):
         if self.fuel.quantity is None:
             return None
         return self.fuel.quantity.magnitude
-    
+
 class SpeedGraphView(CodeView):
     time_unit = "Day"
     plot = None
@@ -496,9 +501,9 @@ class TunaCar(App):
     def build(self):
         if not api.db_open(DB_PATH):
             print("WARNING: could not open database at", DB_PATH)
-        if not api.bt_open():
+        if not api.bt_open(debug):
             print("WARNING: OBD connection already open or failed")
-            
+
         Builder.load_file("home.kv")
         Builder.load_file("settings.kv")
         Builder.load_file("PCodes.kv")
@@ -522,7 +527,7 @@ class TunaCar(App):
     def on_stop(self):
         api.bt_close()
         api.db_close()
-        
+
     def on_start(self):
         # grabs all ids from settings for each tab
         ids = self.root.get_screen("settings").ids
@@ -543,35 +548,32 @@ class TunaCar(App):
                 "Speed"
             ),
         }
-        
+
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:
                 panel.add_setting(widget_name)
 
-def helpMenu():
-    return 'Test'
+def launch_emulator():
+    # Start ELM327 emulator process
+    print("Starting ELM327 emulator...")
+    return subprocess.Popen(
+        [sys.executable, "-m", "elm", "-s", "car", "-n", str(defaults.DEBUG_PORT)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1  # Line buffered
+    )
 
-if len(sys.argv) > 1 and sys.argv[1].lower() == 'cli':
-    print('')
-    print('ENTERING CLI MODE')
-    while True:
-        user_in = input('Enter Command: ')
-        user_args = user_in.split()
-        if len(user_args) < 1:
-            continue
-        user_command = user_args[0]
-        user_args.pop(0)
-
-        match user_command.lower():
-            case "q":
-                break
-            case "quit":
-                break
-            case "help":
-                print(helpMenu())
-                continue
-            case _:
-                print('Invalid command')
-else:
-    if __name__ == '__main__':
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1].lower() == 'debug':
+        print('ENTERING DEBUG MODE')
+        debug = True
+        emulator = launch_emulator()
+        time.sleep(1) # give the emulator time to initialize
+    try:
         TunaCar().run()
+    finally:
+        if debug and emulator != None:
+            print("Shutting down debug emulator process...")
+            emulator.terminate()
+            emulator.wait()

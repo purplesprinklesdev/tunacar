@@ -41,16 +41,19 @@ def bt_connection_status():
     return _con.is_connected()
 
 def bt_open(debug: bool):
+    global _con
     if bt_connection_status():
         return False
     else:
         if debug:
-            _con = obd.OBD(defaults.DEBUG_PORT, baudrate=defaults.DEBUG_BAUDRATE)
+            socket = f"socket://127.0.0.1:{defaults.DEBUG_PORT}"
+            _con = obd.OBD(socket, baudrate=defaults.DEBUG_BAUDRATE)
         else:
             _con = obd.OBD()
         return bt_connection_status()
 
 def bt_close():
+    global _con
     if bt_connection_status():
         _con.close()
         _con = None

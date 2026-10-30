@@ -146,12 +146,10 @@ class O2B2S4:
 # --- Mode 01: Run time / distance ---
 class RunTime:
     command = obd.commands.RUN_TIME
-    table = DBTable.RUN_TIME
     quantity: Quantity
 
 class DistanceWMil:
     command = obd.commands.DISTANCE_W_MIL
-    table = DBTable.DISTANCE_W_MIL
     quantity: Quantity
 
 # --- Mode 01: Fuel rail pressures ---
@@ -229,12 +227,10 @@ class FuelLevel:
 
 class WarmupsSinceDTCClear:
     command = obd.commands.WARMUPS_SINCE_DTC_CLEAR
-    table = DBTable.WARMUPS_SINCE_DTC_CLEAR
     quantity: Quantity
 
 class DistanceSinceDTCClear:
     command = obd.commands.DISTANCE_SINCE_DTC_CLEAR
-    table = DBTable.DISTANCE_SINCE_DTC_CLEAR
     quantity: Quantity
 
 class EvapVaporPressure:
@@ -367,12 +363,10 @@ class ThrottleActuator:
 
 class RunTimeMil:
     command = obd.commands.RUN_TIME_MIL
-    table = DBTable.RUN_TIME_MIL
     quantity: Quantity
 
 class TimeSinceDTCCleared:
     command = obd.commands.TIME_SINCE_DTC_CLEARED
-    table = DBTable.TIME_SINCE_DTC_CLEARED
     quantity: Quantity
 
 class MaxMAF:
@@ -448,15 +442,12 @@ class FuelRate:
 # --- Mode 09 (count-type Pint quantities) ---
 class VinMessageCount:
     command = obd.commands.VIN_MESSAGE_COUNT
-    table = DBTable.VIN_MESSAGE_COUNT
     quantity: Quantity
 
 class CalibrationIdMessageCount:
     command = obd.commands.CALIBRATION_ID_MESSAGE_COUNT
-    table = DBTable.CALIBRATION_ID_MESSAGE_COUNT
     quantity: Quantity
 
 class CvnMessageCount:
     command = obd.commands.CVN_MESSAGE_COUNT
-    table = DBTable.CVN_MESSAGE_COUNT
     quantity: Quantity

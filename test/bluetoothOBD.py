@@ -5,13 +5,14 @@ import time
 
 import obd
 
-print("Please provide connection path:")
+print("Please provide connection port:")
 
-path = input()
-if path == '':
+port = input()
+socket = f"socket://127.0.0.1:{port}"
+if port == '':
     connection = obd.OBD() # auto-connects to USB or RF port
 else:
-    connection = obd.OBD(path)
+    connection = obd.OBD(port, baudrate=38400)
 
 ports = obd.scan_serial()      # return list of valid USB or RF ports
 print(ports)

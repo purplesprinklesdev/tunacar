@@ -5,7 +5,13 @@ import time
 
 import obd
 
-connection = obd.OBD() # auto-connects to USB or RF port
+print("Please provide connection path:")
+
+path = input()
+if path == '':
+    connection = obd.OBD() # auto-connects to USB or RF port
+else:
+    connection = obd.OBD(path)
 
 ports = obd.scan_serial()      # return list of valid USB or RF ports
 print(ports)

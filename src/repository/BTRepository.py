@@ -1,6 +1,7 @@
 
 import obd
 
+from src import defaults
 from src.data.DataTypes import OBDQueryable
 from src.data.DTCCommand import DTCCommand
 
@@ -39,12 +40,15 @@ def bt_connection_status():
         return False
     return _con.is_connected()
 
-def bt_open():
+def bt_open(debug: bool):
     if bt_connection_status():
         return False
     else:
-        _con = obd.OBD()
-        return True
+        if debug:
+            _con = obd.OBD(defaults.DEBUG_PORT, baudrate=defaults.DEBUG_BAUDRATE)
+        else:
+            _con = obd.OBD()
+        return bt_connection_status()
 
 def bt_close():
     if bt_connection_status():

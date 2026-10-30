@@ -1,7 +1,7 @@
 import pint
 
-from src.bc import bc, poller
 from src import defaults
+from src.bc import bc, poller
 from src.data.DataTypes import DBWriteable, OBDQueryable
 from src.data.DTCCommand import DTCCommand
 
@@ -76,13 +76,15 @@ def bt_connection_status():
     """
     return bc.bt_connection_status()
 
-def bt_open():
+def bt_open(debug: bool = defaults.DEBUG_MODE):
     """Attempt to connect to the OBD-II Bluetooth Transmitter
+    ## Parameters
+     - debug: If True, connect to emulator via TCP. If False, connect to car via bluetooth
     ## Returns
     True if the bluetooth connection was sucessfully established,
     False if the connection failed or if the connection was already open
     """
-    return bc.bt_open()
+    return bc.bt_open(debug)
 
 def bt_close():
     """Attempt to close the connection to the OBD-II Bluetooth Transmitter

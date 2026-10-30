@@ -10,9 +10,9 @@ print("Please provide connection port:")
 port = input()
 socket = f"socket://127.0.0.1:{port}"
 if port == '':
-    connection = obd.OBD() # auto-connects to USB or RF port
+    connection = obd.OBD() # auto-connects to a car
 else:
-    connection = obd.OBD(port, baudrate=38400)
+    connection = obd.OBD(socket, baudrate=38400) # port required for emulator to work
 
 ports = obd.scan_serial()      # return list of valid USB or RF ports
 print(ports)

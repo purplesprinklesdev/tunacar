@@ -496,8 +496,7 @@ class TunaCar(App):
     def build(self):
         if not api.db_open(DB_PATH):
             print("WARNING: could not open database at", DB_PATH)
-        use_mock = "--mock" in sys.argv
-        if not api.bt_open(use_mock=use_mock):
+        if not api.bt_open():
             print("WARNING: OBD connection already open or failed")
             
         Builder.load_file("home.kv")

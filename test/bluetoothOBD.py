@@ -14,9 +14,6 @@ if port == '':
 else:
     connection = obd.OBD(socket, baudrate=38400) # port required for emulator to work
 
-ports = obd.scan_serial()      # return list of valid USB or RF ports
-print(ports)
-
 cmd = obd.commands.SPEED
 
 rpm_cmd = obd.commands.RPM

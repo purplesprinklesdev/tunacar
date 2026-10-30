@@ -176,8 +176,8 @@ class PCodeView(CodeView):
             "Speed": SpeedWidget
         }
     
-    self.ids.fuel_widget.label.text(read_fuel_rate())
-    self.ids.speed_widget.label.text(read_speed_rate())
+    # self.ids.fuel_widget.label.text(read_fuel_rate())
+    # self.ids.speed_widget.label.text(read_speed_rate())
     # def set_page_widget(self, current_widget, widget_name):
     #     widget_type = self.widget_types.get(widget_name)
     #     if widget_type is None:

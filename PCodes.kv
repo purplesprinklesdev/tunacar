@@ -115,7 +115,7 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "right"
+                        app.root.transition.direction = "down"
                         app.root.current = "home"
 
                 Label:
@@ -140,6 +140,7 @@
 <FuelWidget>:
     size_hint_y: None
     height: dp(180)
+    id: fuel_widget
     orientation: "vertical"
     canvas.after:
         Color:
@@ -361,6 +362,7 @@
 <SpeedWidget>:
     size_hint_y: None
     height: dp(180)
+    id: speed_widget
     orientation: "vertical"
     canvas.after:
         Color:

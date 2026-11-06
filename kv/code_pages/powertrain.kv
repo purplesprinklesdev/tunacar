@@ -197,7 +197,8 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.engine_performance
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -217,7 +218,7 @@
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
-                app.root.current = "PCodes"
+                app.root.current = "EnginePerformanceDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -226,6 +227,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "EnginePerformanceDiagnostics"
 
 <EmissionsWidget>:
     size_hint_y: None
@@ -241,7 +245,8 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.emissions
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -261,7 +266,7 @@
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
-                app.root.current = "PCodes"
+                app.root.current = "EmissionsDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -270,6 +275,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "EmissionsDiagnostics"
 
 <TransmissionWidget>:
     size_hint_y: None
@@ -285,7 +293,8 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.transmission
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -305,7 +314,7 @@
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
-                app.root.current = "PCodes"
+                app.root.current = "TransmissionDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -314,6 +323,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "TransmissionDiagnostics"
 
 
 <DriveTrainWidget>:
@@ -330,7 +342,8 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.drivetrain
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -350,7 +363,7 @@
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
-                app.root.current = "PCodes"
+                app.root.current = "DrivetrainDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -359,6 +372,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "DrivetrainDiagnostics"
 
 <SpeedWidget>:
     size_hint_y: None
@@ -405,3 +421,172 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+
+<DiagnosticsOverviewScreen>:
+    BoxLayout:
+        orientation: "horizontal"
+
+        BoxLayout:
+            id: sidebar
+            orientation: "vertical"
+            size_hint_x: None
+            width: dp(72)
+
+            canvas.before:
+                Color:
+                    rgba: 0.47, 0.69, 0.83, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            Button:
+                text: ""
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                canvas.after:
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y + dp(7)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(1.5)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(10)
+                        size: dp(24), dp(3)
+                on_release:
+                    root.ids.sidebar.width = dp(180) if root.ids.sidebar.width < dp(100) else dp(72)
+                    root.ids.settingsButton.opacity = 1 if root.ids.settingsButton.opacity == 0 else 0
+                    root.ids.settingsButton.disabled = False if root.ids.settingsButton.disabled == True else True
+                    root.ids.brightnessSlider.opacity = 1 if root.ids.brightnessSlider.opacity == 0 else 0
+                    root.ids.brightnessSlider.disabled = False if root.ids.brightnessSlider.disabled == True else True
+                    root.ids.brightnessSliderLabel.opacity = 1 if root.ids.brightnessSliderLabel.opacity == 0 else 0
+                    root.ids.brightnessSliderLabel.disabled = False if root.ids.brightnessSliderLabel.disabled == True else True
+
+            Button:
+                id: settingsButton
+                text: "Settings"
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                opacity: 0
+                disabled: True
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
+
+            Slider:
+                id: brightnessSlider
+                size_hint_y: 1.2
+                height: dp(56)
+                value_track: True
+                value_track_color: 0.35, 0.35, 0.35, 1
+                opacity: 0
+                disabled: True
+                min: 1
+                max: 5
+                step: 1
+                value: app.brightness
+                orientation: 'vertical'
+                on_value: app.brightness = self.value
+
+            Label:
+                id: brightnessSliderLabel
+                size_hint_y: None
+                height: dp(56)
+                opacity: 0
+                disabled: True
+                text: f"Screen Brightness: {app.brightness}"
+
+            Label:
+
+            Button:
+                id: powerButton
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                text:"Off"
+                on_release: root.turn_off()
+        
+        BoxLayout:
+            orientation: "vertical"
+            padding: dp(16)
+            spacing: dp(12)
+
+            BoxLayout:
+                orientation: "horizontal"
+                size_hint_y: None
+                height: dp(40)
+                spacing: 0
+
+                Button:
+                    text: "Dashboard >"
+                    halign: "right"
+                    valign: "middle"
+                    text_size: self.size
+                    font_size: "24sp"
+                    size_hint_x: None
+                    width: dp(140)
+                    size_hint_y: None
+                    height: dp(40)
+                    padding: 0
+                    color: 0, 0, 0, 1
+                    background_normal: ""
+                    background_color: 0, 0, 0, 0
+                    on_release:
+                        app.root.transition.direction = "down"
+                        app.root.current = "home"
+
+                Button:
+                    text: " Powertrain >  "
+                    halign: "right"
+                    valign: "middle"
+                    text_size: self.size
+                    font_size: "24sp"
+                    size_hint_x: None
+                    width: dp(140)
+                    size_hint_y: None
+                    height: dp(40)
+                    padding: 0
+                    color: 0, 0, 0, 1
+                    background_normal: ""
+                    background_color: 0, 0, 0, 0
+                    on_release:
+                        app.root.transition.direction = "down"
+                        app.root.current = "PCodes"
+
+                Label:
+                    text: root.title
+                    halign: "left"
+                    valign: "middle"
+                    text_size: self.size
+                    font_size: "24sp"
+                    size_hint_x: 1
+                    color: 0, 0, 0, 1
+
+            Label:
+                text: root.note
+                color: 0, 0, 0, 1
+                size_hint_y: None
+                height: self.texture_size[1]
+                text_size: self.width, None
+                halign: "left"
+                valign: "top"
+
+            ScrollView:
+                do_scroll_x: False
+
+                Label:
+                    text: root.diagnostics_text + "\n\n" + root.trouble_codes_text
+                    color: 0, 0, 0, 1
+                    size_hint_y: None
+                    height: self.texture_size[1] + dp(24)
+                    text_size: self.width, None
+                    halign: "left"
+                    valign: "top"
+                    font_size: "18sp"

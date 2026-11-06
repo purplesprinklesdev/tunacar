@@ -26,10 +26,27 @@ from datetime import date, timedelta, datetime
 # connecting to backend!
 import os
 from src import api, defaults
-from src.data.DataTypes import FuelLevel
-from src.data.DataTypes import Speed
+from src.data.DataTypes import (
+    CatalystTempB1S1,
+    CommandedEGR,
+    CoolantTemp,
+    ControlModuleVoltage,
+    EGRError,
+    EngineLoad,
+    EvaporativePurge,
+    FuelLevel,
+    LongFuelTrim1,
+    MAF,
+    O2B1S2,
+    RPM,
+    ShortFuelTrim1,
+    Speed,
+    ThrottlePos,
+    TimingAdvance,
+)
 from src.data.UnitSystem import metric
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
+KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 Q_ = metric.Quantity
 
 
@@ -37,6 +54,14 @@ Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
 emulator = None
 debug = defaults.DEBUG_MODE
+
+
+def format_obd_reading(data_type, unit, unit_label):
+    quantity = api.request_instant(data_type())
+    if quantity is None:
+        return "Unavailable"
+    return f"{quantity.to(unit).magnitude:.1f} {unit_label}"
+
 
 class SettingRow(BoxLayout):
     title = StringProperty("")
@@ -166,15 +191,55 @@ class FuelWidget(BoxLayout):
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
+    engine_performance = StringProperty("Engine performance unavailable")
+
+    def refresh_data(self, dt=0):
+        reading = format_obd_reading(RPM, "rpm", "rpm")
+        self.engine_performance = (
+            f"Engine speed: {reading}" if reading != "Unavailable"
+            else "Engine speed unavailable"
+        )
 
 class EmissionsWidget(BoxLayout):
     text = StringProperty("")
+    emissions = StringProperty("Fuel trim unavailable")
+
+    def refresh_data(self, dt=0):
+        reading = format_obd_reading(ShortFuelTrim1, "percent", "%")
+        self.emissions = (
+            f"Short-term fuel trim: {reading}"
+            if reading != "Unavailable" else "Fuel trim unavailable"
+        )
 
 class TransmissionWidget(BoxLayout):
     text = StringProperty("")
+    transmission = StringProperty("RPM-to-speed ratio unavailable")
+
+    def refresh_data(self, dt=0):
+        engine_speed = api.request_instant(RPM())
+        vehicle_speed = api.request_instant(Speed())
+        if engine_speed is None or vehicle_speed is None:
+            self.transmission = "RPM-to-speed ratio unavailable"
+            return
+
+        speed_kmh = vehicle_speed.to("kilometer / hour").magnitude
+        if speed_kmh <= 0:
+            self.transmission = "RPM-to-speed ratio: — (stopped)"
+            return
+
+        ratio = engine_speed.to("rpm").magnitude / speed_kmh
+        self.transmission = f"RPM-to-speed ratio:\n {ratio:.1f} rpm/(km/h)"
 
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
+    drivetrain = StringProperty("Engine load unavailable")
+
+    def refresh_data(self, dt=0):
+        reading = format_obd_reading(EngineLoad, "percent", "%")
+        self.drivetrain = (
+            f"Engine load: {reading}" if reading != "Unavailable"
+            else "Engine load unavailable"
+        )
 
 class SpeedWidget(BoxLayout):
     text = StringProperty("")
@@ -198,30 +263,90 @@ class PCodeView(CodeView):
     }
 
     def on_enter(self, *args):
-        self.refresh_fuel_widget()
-        self._fuel_update_event = Clock.schedule_interval(
-            self.refresh_fuel_widget, 1
-        )
-        self.refresh_speed_widget()
-        self._speed_update_event = Clock.schedule_interval(
-            self.refresh_speed_widget, 1
+        self.refresh_widgets()
+        self._widget_update_event = Clock.schedule_interval(
+            self.refresh_widgets, 1
         )
 
     def on_leave(self, *args):
-        if hasattr(self, "_fuel_update_event"):
-            self._fuel_update_event.cancel()
-        if hasattr(self, "_speed_update_event"):
-            self._speed_update_event.cancel()
+        if hasattr(self, "_widget_update_event"):
+            self._widget_update_event.cancel()
 
-    def refresh_fuel_widget(self, dt=0):
+    def refresh_widgets(self, dt=0):
         for widget in self.ids.home_widget_list.children:
-            if isinstance(widget, FuelWidget):
+            if hasattr(widget, "refresh_data"):
                 widget.refresh_data()
 
-    def refresh_speed_widget(self, dt=0):
-        for widget in self.ids.home_widget_list.children:
-            if isinstance(widget, SpeedWidget):
-                widget.refresh_data()
+
+class DiagnosticsOverviewScreen(CodeView):
+    title = StringProperty("")
+    diagnostic_group = StringProperty("")
+    diagnostics_text = StringProperty("")
+    trouble_codes_text = StringProperty("Trouble codes: unavailable")
+    note = StringProperty("")
+
+    diagnostic_readings = {
+        "engine": (
+            ("Engine speed", RPM, "rpm", "rpm"),
+            ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Coolant temperature", CoolantTemp, "degree_Celsius", "°C"),
+            ("Throttle position", ThrottlePos, "percent", "%"),
+            ("Timing advance", TimingAdvance, "degree", "°"),
+            ("Air flow", MAF, "gram / second", "g/s"),
+        ),
+        "emissions": (
+            ("Short-term fuel trim, bank 1", ShortFuelTrim1, "percent", "%"),
+            ("Long-term fuel trim, bank 1", LongFuelTrim1, "percent", "%"),
+            ("Oxygen sensor, bank 1 sensor 2", O2B1S2, "volt", "V"),
+            ("Catalyst temperature, bank 1 sensor 1", CatalystTempB1S1, "degree_Celsius", "°C"),
+            ("Commanded EGR", CommandedEGR, "percent", "%"),
+            ("EGR error", EGRError, "percent", "%"),
+            ("Evaporative purge", EvaporativePurge, "percent", "%"),
+        ),
+        "transmission": (
+            ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
+            ("Engine speed", RPM, "rpm", "rpm"),
+            ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Coolant temperature", CoolantTemp, "degree_Celsius", "°C"),
+            ("Control module voltage", ControlModuleVoltage, "volt", "V"),
+        ),
+        "drivetrain": (
+            ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Engine speed", RPM, "rpm", "rpm"),
+            ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
+            ("Throttle position", ThrottlePos, "percent", "%"),
+            ("Air flow", MAF, "gram / second", "g/s"),
+        ),
+    }
+
+    def on_enter(self, *args):
+        self.refresh_trouble_codes()
+        self.refresh_diagnostics()
+        self._diagnostics_update_event = Clock.schedule_interval(
+            self.refresh_diagnostics, 1
+        )
+
+    def on_leave(self, *args):
+        if hasattr(self, "_diagnostics_update_event"):
+            self._diagnostics_update_event.cancel()
+
+    def refresh_diagnostics(self, dt=0):
+        readings = self.diagnostic_readings[self.diagnostic_group]
+        self.diagnostics_text = "\n".join(
+            f"{label}: {format_obd_reading(data_type, unit, unit_label)}"
+            for label, data_type, unit, unit_label in readings
+        )
+
+    def refresh_trouble_codes(self):
+        trouble_codes = api.get_dtc()
+        if trouble_codes is None:
+            self.trouble_codes_text = "Trouble codes: unavailable"
+        elif not trouble_codes:
+            self.trouble_codes_text = "No active trouble codes"
+        else:
+            self.trouble_codes_text = "Trouble codes:\n" + "\n".join(
+                f"{code}: {message}" for code, message in trouble_codes
+            )
 
 class TimeGraph(Graph):
     # text drawn under each x tick instead of the tick's number
@@ -534,14 +659,14 @@ class TunaCar(App):
         if not api.bt_open(debug):
             print("WARNING: OBD connection already open or failed")
 
-        Builder.load_file("home.kv")
-        Builder.load_file("settings.kv")
-        Builder.load_file("PCodes.kv")
-        Builder.load_file("CCodes.kv")
-        Builder.load_file("BCodes.kv")
-        Builder.load_file("UCodes.kv")
-        Builder.load_file("FuelGraph.kv")
-        Builder.load_file("SpeedGraph.kv")
+        Builder.load_file(os.path.join(KV_DIR, "home.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "settings.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "powertrain.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "chassis.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "network.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
         sm = ScreenManager()
         sm.add_widget(HomeScreen(name='home'))
@@ -552,6 +677,40 @@ class TunaCar(App):
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
+        for screen_name, title, diagnostic_group, note in (
+            (
+                "EnginePerformanceDiagnostics",
+                "Engine Performance",
+                "engine",
+                "Live engine readings reported by the vehicle ECU.",
+            ),
+            (
+                "EmissionsDiagnostics",
+                "Emissions",
+                "emissions",
+                "Fuel trims and emissions-control sensor readings; availability varies by vehicle.",
+            ),
+            (
+                "TransmissionDiagnostics",
+                "Transmission",
+                "transmission",
+                "Generic OBD-II does not provide a universal gear or transmission-fluid-temperature reading. These readings provide related vehicle context.",
+            ),
+            (
+                "DrivetrainDiagnostics",
+                "Drivetrain",
+                "drivetrain",
+                "Engine load, speed, and airflow describe current powertrain operation.",
+            ),
+        ):
+            sm.add_widget(
+                DiagnosticsOverviewScreen(
+                    name=screen_name,
+                    title=title,
+                    diagnostic_group=diagnostic_group,
+                    note=note,
+                )
+            )
         return sm
 
     def on_stop(self):

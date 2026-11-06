@@ -37,6 +37,7 @@ Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
 emulator = None
 debug = defaults.DEBUG_MODE
+emu_port = defaults.DEBUG_PORT
 
 class SettingRow(BoxLayout):
     title = StringProperty("")
@@ -501,7 +502,7 @@ class TunaCar(App):
     def build(self):
         if not api.db_open(DB_PATH):
             print("WARNING: could not open database at", DB_PATH)
-        if not api.bt_open(debug):
+        if not api.bt_open(debug, emu_port):
             print("WARNING: OBD connection already open or failed")
 
         Builder.load_file("home.kv")
@@ -568,8 +569,11 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1].lower() == 'debug':
         print('ENTERING DEBUG MODE')
         debug = True
-        emulator = launch_emulator()
-        time.sleep(1) # give the emulator time to initialize
+        if len(sys.argv) > 2 and sys.argv[2].isnumeric():
+            emu_port = int(sys.argv[2])
+        else:
+            emulator = launch_emulator()
+            time.sleep(1) # give the emulator time to initialize
     try:
         TunaCar().run()
     finally:

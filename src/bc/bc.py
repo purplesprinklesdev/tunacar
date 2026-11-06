@@ -39,8 +39,8 @@ def query_dtc(command: BTRepository.DTCCommand):
 def bt_connection_status():
     return BTRepository.bt_connection_status()
 
-def bt_open(debug: bool):
-    return BTRepository.bt_open(debug)
+def bt_open(debug: bool, port: int):
+    return BTRepository.bt_open(debug, port)
 
 def bt_close():
     return BTRepository.bt_close()

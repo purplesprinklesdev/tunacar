@@ -20,7 +20,7 @@ from kivy.metrics import dp
 from kivy.uix.spinner import Spinner
 from kivy.properties import NumericProperty, ObjectProperty, StringProperty, ListProperty
 from kivy.clock import Clock
-from kivy_garden.graph import Graph, LinePlot
+from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 from datetime import date, timedelta, datetime
 
 # connecting to backend!
@@ -155,6 +155,14 @@ class CodeView(WidgetPage):
 
 class FuelWidget(BoxLayout):
     text = StringProperty("")
+    fuel_level = StringProperty("Fuel level unavailable")
+
+    def refresh_data(self, dt=0):
+        quantity = api.request_instant(FuelLevel())
+        if quantity is None:
+            self.fuel_level = "Fuel level unavailable"
+            return
+        self.fuel_level = f"Fuel level: {quantity.to('percent').magnitude:.1f}%"
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
@@ -170,34 +178,50 @@ class DriveTrainWidget(BoxLayout):
 
 class SpeedWidget(BoxLayout):
     text = StringProperty("")
+    speed = StringProperty("Speed unavailable")
+
+    def refresh_data(self, dt=0):
+        quantity = api.request_instant(Speed())
+        if quantity is None:
+            self.speed = "Speed unavailable"
+            return
+        self.speed = f"Speed: {quantity.to('kilometer / hour').magnitude:.1f} km/h"
 
 class PCodeView(CodeView):
     widget_types = {
-            "Fuel": FuelWidget,
-            "Engine Performance": EnginePerformanceWidget,
-            "Emissions": EmissionsWidget,
-            "Transmission": TransmissionWidget,
-            "DriveTrain": DriveTrainWidget,
-            "Speed": SpeedWidget
-        }
+        "Fuel": FuelWidget,
+        "Engine Performance": EnginePerformanceWidget,
+        "Emissions": EmissionsWidget,
+        "Transmission": TransmissionWidget,
+        "DriveTrain": DriveTrainWidget,
+        "Speed": SpeedWidget
+    }
 
-    # self.ids.fuel_widget.label.text(read_fuel_rate())
-    # self.ids.speed_widget.label.text(read_speed_rate())
-    # def set_page_widget(self, current_widget, widget_name):
-    #     widget_type = self.widget_types.get(widget_name)
-    #     if widget_type is None:
-    #         raise ValueError(f"Unknown home widget type: {widget_name}")
+    def on_enter(self, *args):
+        self.refresh_fuel_widget()
+        self._fuel_update_event = Clock.schedule_interval(
+            self.refresh_fuel_widget, 1
+        )
+        self.refresh_speed_widget()
+        self._speed_update_event = Clock.schedule_interval(
+            self.refresh_speed_widget, 1
+        )
 
-    #     if isinstance(current_widget, widget_type):
-    #         current_widget.text = widget_name
-    #         return current_widget
+    def on_leave(self, *args):
+        if hasattr(self, "_fuel_update_event"):
+            self._fuel_update_event.cancel()
+        if hasattr(self, "_speed_update_event"):
+            self._speed_update_event.cancel()
 
-    #     if current_widget is not None:
-    #         self.remove_page_widget(current_widget)
+    def refresh_fuel_widget(self, dt=0):
+        for widget in self.ids.home_widget_list.children:
+            if isinstance(widget, FuelWidget):
+                widget.refresh_data()
 
-    #     widget = widget_type(text=widget_name)
-    #     self.ids.home_widget_list.add_widget(widget)
-    #     return widget
+    def refresh_speed_widget(self, dt=0):
+        for widget in self.ids.home_widget_list.children:
+            if isinstance(widget, SpeedWidget):
+                widget.refresh_data()
 
 class TimeGraph(Graph):
     # text drawn under each x tick instead of the tick's number
@@ -255,12 +279,14 @@ class FuelGraphView(CodeView):
         self.t = 0
         self.plot = LinePlot(color=[0.47, 0.69, 0.83, 1], line_width=2)
         self.ids.fuel_graph.add_plot(self.plot)
+        self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
+        self.ids.fuel_graph.add_plot(self.point_plot)
         self.fuel = FuelLevel()
         api.start_polling(self.fuel, 30)
-        self.load_history()
-        self.refresh_graph()
 
     def on_enter(self, *args):
+        self.load_history()
+        self.refresh_graph()
         self._update_event = Clock.schedule_interval(self.update_graph, 1)
 
     def on_leave(self, *args):
@@ -356,6 +382,7 @@ class FuelGraphView(CodeView):
         graph.x_tick_texts = [b[0] for b in buckets]
         self.points = points
         self.plot.points = points
+        self.point_plot.points = points
 
     def read_fuel_rate(self):
         self.fuel.quantity = api.request_instant(self.fuel)
@@ -373,12 +400,14 @@ class SpeedGraphView(CodeView):
         self.t = 0
         self.plot = LinePlot(color=[0.47, 0.69, 0.83, 1], line_width=2)
         self.ids.speed_graph.add_plot(self.plot)
+        self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
+        self.ids.speed_graph.add_plot(self.point_plot)
         self.speed = Speed()
         api.start_polling(self.speed)
-        self.load_history()
-        self.refresh_graph()
 
     def on_enter(self, *args):
+        self.load_history()
+        self.refresh_graph()
         self._update_event = Clock.schedule_interval(self.update_graph, 1)
 
     def on_leave(self, *args):
@@ -473,6 +502,7 @@ class SpeedGraphView(CodeView):
         graph.x_tick_texts = [b[0] for b in buckets]
         self.points = points
         self.plot.points = points
+        self.point_plot.points = points
 
     def read_speed_rate(self):
         self.speed.quantity = api.request_instant(self.speed)
@@ -525,6 +555,8 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
+        api.stop_polling(FuelLevel())
+        api.stop_polling(Speed())
         api.bt_close()
         api.db_close()
 

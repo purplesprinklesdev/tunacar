@@ -27,6 +27,7 @@ from datetime import date, timedelta, datetime
 import os
 from src import api, defaults
 from src.data.DataTypes import (
+    AmbientAirTemp,
     CatalystTempB1S1,
     CommandedEGR,
     CoolantTemp,
@@ -39,9 +40,12 @@ from src.data.DataTypes import (
     MAF,
     O2B1S2,
     RPM,
+    RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
+    ThrottleActuator,
     ThrottlePos,
+    ThrottlePosB,
     TimingAdvance,
 )
 from src.data.UnitSystem import metric
@@ -178,6 +182,22 @@ class CodeView(WidgetPage):
     def turn_off(self):
         pass
 
+class LiveWidgetCodeView(CodeView):
+    def on_enter(self, *args):
+        self.refresh_widgets()
+        self._widget_update_event = Clock.schedule_interval(
+            self.refresh_widgets, 1
+        )
+
+    def on_leave(self, *args):
+        if hasattr(self, "_widget_update_event"):
+            self._widget_update_event.cancel()
+
+    def refresh_widgets(self, dt=0):
+        for widget in self.ids.home_widget_list.children:
+            if hasattr(widget, "refresh_data"):
+                widget.refresh_data(dt)
+
 class FuelWidget(BoxLayout):
     text = StringProperty("")
     fuel_level = StringProperty("Fuel level unavailable")
@@ -252,7 +272,58 @@ class SpeedWidget(BoxLayout):
             return
         self.speed = f"Speed: {quantity.to('kilometer / hour').magnitude:.1f} km/h"
 
-class PCodeView(CodeView):
+class BrakeWidget(BoxLayout):
+    text = StringProperty("")
+    brakeStat = StringProperty("Sampling speed for deceleration...")
+
+    def refresh_data(self, dt=0):
+        speed = api.request_instant(Speed())
+        if speed is None:
+            self.brakeStat = "Deceleration unavailable"
+            self._last_speed_mps = None
+            self._last_speed_time = None
+            return
+
+        speed_mps = speed.to("meter / second").magnitude
+        now = time.monotonic()
+        previous_speed = getattr(self, "_last_speed_mps", None)
+        previous_time = getattr(self, "_last_speed_time", None)
+        self._last_speed_mps = speed_mps
+        self._last_speed_time = now
+
+        if previous_speed is None or previous_time is None:
+            self.brakeStat = "Sampling speed for deceleration..."
+        elif speed_mps <= 0:
+            self.brakeStat = "Stopped"
+        else:
+            elapsed = now - previous_time
+            if elapsed <= 0:
+                self.brakeStat = "Sampling speed for deceleration..."
+            elif speed_mps < previous_speed:
+                deceleration = (previous_speed - speed_mps) / elapsed
+                self.brakeStat = f"Estimated deceleration:\n {deceleration:.1f} m/s²"
+            else:
+                self.brakeStat = "No deceleration"
+
+class StabilityAndTractionWidget(BoxLayout):
+    text = StringProperty("")
+    stabilityStat = StringProperty("Throttle/load unavailable")
+
+    def refresh_data(self, dt=0):
+        throttle = format_obd_reading(ThrottlePos, "percent", "%")
+        engine_load = format_obd_reading(EngineLoad, "percent", "%")
+        self.stabilityStat = (
+            f"Throttle: {throttle}\nEngine load: {engine_load}"
+        )
+
+class SteeringAndSuspensionWidget(BoxLayout):
+    text = StringProperty("")
+    steeringStat = StringProperty("Steering/suspension data unavailable")
+
+    def refresh_data(self, dt=0):
+        self.steeringStat = "I'll do this later"
+
+class PCodeView(LiveWidgetCodeView):
     widget_types = {
         "Fuel": FuelWidget,
         "Engine Performance": EnginePerformanceWidget,
@@ -262,28 +333,42 @@ class PCodeView(CodeView):
         "Speed": SpeedWidget
     }
 
-    def on_enter(self, *args):
-        self.refresh_widgets()
-        self._widget_update_event = Clock.schedule_interval(
-            self.refresh_widgets, 1
-        )
-
-    def on_leave(self, *args):
-        if hasattr(self, "_widget_update_event"):
-            self._widget_update_event.cancel()
-
-    def refresh_widgets(self, dt=0):
-        for widget in self.ids.home_widget_list.children:
-            if hasattr(widget, "refresh_data"):
-                widget.refresh_data()
-
-
 class DiagnosticsOverviewScreen(CodeView):
     title = StringProperty("")
     diagnostic_group = StringProperty("")
+    parent_view_label = StringProperty("Powertrain")
+    parent_view_name = StringProperty("PCodes")
     diagnostics_text = StringProperty("")
     trouble_codes_text = StringProperty("Trouble codes: unavailable")
-    note = StringProperty("")
+
+    diagnostic_parent_views = {
+        "engine": ("Powertrain", "PCodes"),
+        "emissions": ("Powertrain", "PCodes"),
+        "transmission": ("Powertrain", "PCodes"),
+        "drivetrain": ("Powertrain", "PCodes"),
+        "brakes": ("Chassis", "CCodes"),
+        "stability": ("Chassis", "CCodes"),
+        "steering": ("Chassis", "CCodes"),
+        "body_safety": ("Comfort", "BCodes"),
+        "body_electronics": ("Comfort", "BCodes"),
+        "network_faults": ("Network", "UCodes"),
+        "network_connectivity": ("Network", "UCodes"),
+    }
+
+    def __init__(self, **kwargs):
+        diagnostic_group = kwargs.get("diagnostic_group", "")
+        if diagnostic_group:
+            try:
+                parent_label, parent_name = self.diagnostic_parent_views[
+                    diagnostic_group
+                ]
+            except KeyError as error:
+                raise ValueError(
+                    f"Unknown diagnostic group: {diagnostic_group}"
+                ) from error
+            kwargs.setdefault("parent_view_label", parent_label)
+            kwargs.setdefault("parent_view_name", parent_name)
+        super().__init__(**kwargs)
 
     diagnostic_readings = {
         "engine": (
@@ -317,9 +402,62 @@ class DiagnosticsOverviewScreen(CodeView):
             ("Throttle position", ThrottlePos, "percent", "%"),
             ("Air flow", MAF, "gram / second", "g/s"),
         ),
+        "brakes": (
+            ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
+            ("Throttle position", ThrottlePos, "percent", "%"),
+            ("Calculated engine load", EngineLoad, "percent", "%"),
+        ),
+        "stability": (
+            ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
+            ("Throttle position", ThrottlePos, "percent", "%"),
+            ("Relative throttle position", RelativeThrottlePos, "percent", "%"),
+            ("Throttle Position B", ThrottlePosB, "percent", "%"),
+            ("Throttle Actuator Control", ThrottleActuator, "percent", "%"),
+            ("Calculated engine load", EngineLoad, "percent", "%"),
+        ),
+        "steering": (
+            ("Vehicle speed (context only)", Speed, "kilometer / hour", "km/h"),
+        ),
+        "body_electronics": (
+            ("Ambient temperature", AmbientAirTemp, "degree_Celsius", "°C"),
+        ),
+        "network_connectivity": (
+            ("Control module voltage", ControlModuleVoltage, "volt", "V"),
+        ),
     }
 
+    diagnostic_placeholders = {
+        "body_safety": (
+            "Airbag and restraint status: module-specific DTC support pending",
+            "Seatbelt and occupant-system faults: unavailable",
+        ),
+        "body_electronics": (
+            "Body and comfort module DTCs: module-specific DTC support pending",
+        ),
+        "brakes": ("Brake pressure: unavailable",),
+        "steering": ("Steering angle: unavailable",),
+        "network_faults": (
+            "Network/module DTCs: module-specific DTC support pending",
+            "Module communication and bus status: unavailable",
+        ),
+        "network_connectivity": (
+            "Module communication DTCs: module-specific DTC support pending",
+        ),
+    }
+
+    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain"}
+
     def on_enter(self, *args):
+        delay = self.manager.transition.duration + 0.05
+        self._diagnostics_transition_event = Clock.schedule_once(
+            self._refresh_after_transition, delay
+        )
+
+    def _refresh_after_transition(self, dt):
+        self._diagnostics_transition_event = None
+        if self.manager.current != self.name:
+            return
+
         self.refresh_trouble_codes()
         self.refresh_diagnostics()
         self._diagnostics_update_event = Clock.schedule_interval(
@@ -327,17 +465,32 @@ class DiagnosticsOverviewScreen(CodeView):
         )
 
     def on_leave(self, *args):
+        if self._diagnostics_transition_event is not None:
+            self._diagnostics_transition_event.cancel()
+            self._diagnostics_transition_event = None
         if hasattr(self, "_diagnostics_update_event"):
             self._diagnostics_update_event.cancel()
 
     def refresh_diagnostics(self, dt=0):
-        readings = self.diagnostic_readings[self.diagnostic_group]
-        self.diagnostics_text = "\n".join(
+        readings = self.diagnostic_readings.get(self.diagnostic_group, ())
+        lines = [
             f"{label}: {format_obd_reading(data_type, unit, unit_label)}"
             for label, data_type, unit, unit_label in readings
-        )
+        ]
+        if self.diagnostic_group == "network_connectivity":
+            connection = "Connected" if api.bt_connection_status() else "Disconnected"
+            lines.insert(0, f"OBD adapter: {connection}")
+        lines.extend(self.diagnostic_placeholders.get(self.diagnostic_group, ()))
+        self.diagnostics_text = "\n".join(lines)
 
     def refresh_trouble_codes(self):
+        if self.diagnostic_group not in self.dtc_supported_groups:
+            self.trouble_codes_text = (
+                "Module-specific trouble codes are unavailable "
+                "until module DTC support is implemented"
+            )
+            return
+
         trouble_codes = api.get_dtc()
         if trouble_codes is None:
             self.trouble_codes_text = "Trouble codes: unavailable"
@@ -347,6 +500,7 @@ class DiagnosticsOverviewScreen(CodeView):
             self.trouble_codes_text = "Trouble codes:\n" + "\n".join(
                 f"{code}: {message}" for code, message in trouble_codes
             )
+
 
 class TimeGraph(Graph):
     # text drawn under each x tick instead of the tick's number
@@ -635,14 +789,64 @@ class SpeedGraphView(CodeView):
             return None
         return self.speed.quantity.magnitude
 
-class CCodeView(CodeView):
-    pass
+class CCodeView(LiveWidgetCodeView):
+    widget_types = {
+        "Brake": BrakeWidget,
+        "Stability and Traction": StabilityAndTractionWidget,
+        "Steering and Suspension": SteeringAndSuspensionWidget
+    }
 
-class BCodeView(CodeView):
-    pass
+class BodySafetyWidget(BoxLayout):
+    text = StringProperty("")
+    safetyStat = StringProperty("Safety-system status unavailable")
 
-class UCodesView(CodeView):
-    pass
+    def refresh_data(self, dt=0):
+        self.safetyStat = "TODO: Good or Bad"
+
+
+class ElectronicComponentWidget(BoxLayout):
+    text = StringProperty("")
+    ecStat = StringProperty("Ambient temperature: TODO")
+
+    def refresh_data(self, dt=0):
+        reading = format_obd_reading(AmbientAirTemp, "degree_Celsius", "°C")
+        self.ecStat = (
+            f"Ambient temperature: {reading}"
+            if reading != "Unavailable"
+            else "Ambient temperature: TODO"
+        )
+
+
+class NetworkFaultsWidget(BoxLayout):
+    text = StringProperty("")
+    networkStat = StringProperty("Module DTC support pending")
+
+    def refresh_data(self, dt=0):
+        self.networkStat = "TODO: Good or Bad"
+
+
+class ConnectivityWidget(BoxLayout):
+    text = StringProperty("")
+    connectivity = StringProperty("Connection status unavailable")
+
+    def refresh_data(self, dt=0):
+        connection = "Connected" if api.bt_connection_status() else "Disconnected"
+        voltage = format_obd_reading(ControlModuleVoltage, "volt", "V")
+        self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage}"
+
+
+class BCodeView(LiveWidgetCodeView):
+    widget_types = {
+        "Safety Systems": BodySafetyWidget,
+        "Electronic Components": ElectronicComponentWidget,
+    }
+
+
+class UCodesView(LiveWidgetCodeView):
+    widget_types = {
+        "Network Faults": NetworkFaultsWidget,
+        "Connectivity": ConnectivityWidget,
+    }
 
 
 class SettingsScreen(Screen):
@@ -677,30 +881,61 @@ class TunaCar(App):
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
-        for screen_name, title, diagnostic_group, note in (
+        for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",
                 "Engine Performance",
                 "engine",
-                "Live engine readings reported by the vehicle ECU.",
             ),
             (
                 "EmissionsDiagnostics",
                 "Emissions",
                 "emissions",
-                "Fuel trims and emissions-control sensor readings; availability varies by vehicle.",
             ),
             (
                 "TransmissionDiagnostics",
                 "Transmission",
                 "transmission",
-                "Generic OBD-II does not provide a universal gear or transmission-fluid-temperature reading. These readings provide related vehicle context.",
             ),
             (
                 "DrivetrainDiagnostics",
                 "Drivetrain",
                 "drivetrain",
-                "Engine load, speed, and airflow describe current powertrain operation.",
+            ),
+            (
+                "BrakeDiagnostics",
+                "Brakes",
+                "brakes",
+            ),
+            (
+                "StabilityDiagnostics",
+                "Stability and Traction",
+                "stability",
+            ),
+            (
+                "SteeringDiagnostics",
+                "Steering and Suspension",
+                "steering",
+            ),
+            (
+                "BodySafetyDiagnostics",
+                "Safety Systems",
+                "body_safety",
+            ),
+            (
+                "BodyElectronicsDiagnostics",
+                "Body Electronics",
+                "body_electronics",
+            ),
+            (
+                "NetworkFaultsDiagnostics",
+                "Network Faults",
+                "network_faults",
+            ),
+            (
+                "ConnectivityDiagnostics",
+                "Connectivity",
+                "network_connectivity",
             ),
         ):
             sm.add_widget(
@@ -708,7 +943,6 @@ class TunaCar(App):
                     name=screen_name,
                     title=title,
                     diagnostic_group=diagnostic_group,
-                    note=note,
                 )
             )
         return sm
@@ -737,6 +971,19 @@ class TunaCar(App):
                 "Transmission",
                 "DriveTrain",
                 "Speed"
+            ),
+            ids.chassis_settings_panel: (
+                "Brake",
+                "Stability and Traction",
+                "Steering and Suspension",
+            ),
+            ids.body_settings_panel: (
+                "Safety Systems",
+                "Electronic Components",
+            ),
+            ids.network_settings_panel: (
+                "Network Faults",
+                "Connectivity",
             ),
         }
 

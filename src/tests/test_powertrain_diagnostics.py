@@ -23,13 +23,28 @@ def test_format_obd_reading_reports_unsupported_data(mock_request):
 
 
 def test_each_powertrain_category_has_an_overview():
-    assert set(DiagnosticsOverviewScreen.diagnostic_readings) == {
+    assert {
         "engine",
         "emissions",
         "transmission",
         "drivetrain",
-    }
+    }.issubset(DiagnosticsOverviewScreen.diagnostic_readings)
     assert all(DiagnosticsOverviewScreen.diagnostic_readings.values())
+
+
+@patch("main.api.request_instant", return_value=None)
+def test_unimplemented_chassis_readings_do_not_break_diagnostics_refresh(mock_request):
+    expected_placeholders = {
+        "brakes": "Brake pressure: unavailable",
+        "steering": "Steering angle: unavailable",
+    }
+
+    for diagnostic_group, placeholder in expected_placeholders.items():
+        screen = DiagnosticsOverviewScreen(diagnostic_group=diagnostic_group)
+
+        screen.refresh_diagnostics()
+
+        assert placeholder in screen.diagnostics_text
 
 
 def test_diagnostics_pages_reuse_code_view_sidebar_behavior():
@@ -55,6 +70,39 @@ def test_diagnostics_page_collapses_sidebar_on_enter():
         assert widget.disabled
 
 
+@patch("main.Clock.schedule_interval")
+@patch("main.Clock.schedule_once")
+@patch.object(DiagnosticsOverviewScreen, "refresh_diagnostics")
+@patch.object(DiagnosticsOverviewScreen, "refresh_trouble_codes")
+def test_diagnostics_reads_wait_until_transition_finishes(
+    mock_refresh_codes,
+    mock_refresh_diagnostics,
+    mock_schedule_once,
+    mock_schedule_interval,
+):
+    screen = DiagnosticsOverviewScreen(name="BrakeDiagnostics")
+    screen.manager = SimpleNamespace(
+        transition=SimpleNamespace(duration=0.4),
+        current=screen.name,
+    )
+
+    screen.on_enter()
+
+    mock_schedule_once.assert_called_once()
+    callback, delay = mock_schedule_once.call_args.args
+    assert delay == 0.45
+    mock_refresh_codes.assert_not_called()
+    mock_refresh_diagnostics.assert_not_called()
+
+    callback(0)
+
+    mock_refresh_codes.assert_called_once()
+    mock_refresh_diagnostics.assert_called_once_with()
+    mock_schedule_interval.assert_called_once_with(
+        screen.refresh_diagnostics, 1
+    )
+
+
 @patch("main.api.request_instant")
 def test_transmission_widget_displays_rpm_to_speed_ratio(mock_request):
     mock_request.side_effect = [
@@ -65,7 +113,7 @@ def test_transmission_widget_displays_rpm_to_speed_ratio(mock_request):
 
     widget.refresh_data()
 
-    assert widget.transmission == "RPM-to-speed ratio: 50.0 rpm/(km/h)"
+    assert widget.transmission == "RPM-to-speed ratio:\n 50.0 rpm/(km/h)"
 
 
 @patch("main.api.request_instant")

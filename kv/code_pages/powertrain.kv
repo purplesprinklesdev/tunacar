@@ -137,6 +137,7 @@
                     size_hint_y: None
                     height: self.minimum_height
                     spacing: dp(12)
+
 <FuelWidget>:
     size_hint_y: None
     height: dp(180)
@@ -227,9 +228,6 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
-            on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "EnginePerformanceDiagnostics"
 
 <EmissionsWidget>:
     size_hint_y: None
@@ -275,9 +273,6 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
-            on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "EmissionsDiagnostics"
 
 <TransmissionWidget>:
     size_hint_y: None
@@ -323,9 +318,6 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
-            on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "TransmissionDiagnostics"
 
 
 <DriveTrainWidget>:
@@ -372,9 +364,6 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
-            on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "DrivetrainDiagnostics"
 
 <SpeedWidget>:
     size_hint_y: None
@@ -543,7 +532,7 @@
                         app.root.current = "home"
 
                 Button:
-                    text: " Powertrain >  "
+                    text: " " + root.parent_view_label + " >  "
                     halign: "right"
                     valign: "middle"
                     text_size: self.size
@@ -557,8 +546,8 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "down"
-                        app.root.current = "PCodes"
+                        root.manager.transition.direction = "down"
+                        root.manager.current = root.parent_view_name
 
                 Label:
                     text: root.title
@@ -568,15 +557,6 @@
                     font_size: "24sp"
                     size_hint_x: 1
                     color: 0, 0, 0, 1
-
-            Label:
-                text: root.note
-                color: 0, 0, 0, 1
-                size_hint_y: None
-                height: self.texture_size[1]
-                text_size: self.width, None
-                halign: "left"
-                valign: "top"
 
             ScrollView:
                 do_scroll_x: False

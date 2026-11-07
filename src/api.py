@@ -36,10 +36,8 @@ def get_dtc():
 
 def clear_dtc():
     """Request to clear all DTCs
-    ## Returns
-    True if the clear was successful, False if not
     """
-    return bc.query_dtc(DTCCommand.CLEAR_DTC)
+    bc.query_dtc(DTCCommand.CLEAR_DTC)
 
 # TODO: Implement
 #def get_alerts():

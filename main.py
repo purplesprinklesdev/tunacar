@@ -321,7 +321,13 @@ class SteeringAndSuspensionWidget(BoxLayout):
     steeringStat = StringProperty("Steering/suspension data unavailable")
 
     def refresh_data(self, dt=0):
-        self.steeringStat = "I'll do this later"
+        categories = DiagnosticsOverviewScreen.classify_steering_suspension_dtcs(api.get_dtc())
+        if categories is None:
+            self.steeringStat = "Steering/suspension status: unavailable"
+            return
+    
+        for category, codes in categories.items():
+            self.steeringStat = "Systems Malfunctioning" if codes else "Systems OK"
 
 class PCodeView(LiveWidgetCodeView):
     widget_types = {
@@ -417,6 +423,10 @@ class DiagnosticsOverviewScreen(CodeView):
         ),
         "steering": (
             ("Vehicle speed (context only)", Speed, "kilometer / hour", "km/h"),
+            ("Throttle position", ThrottlePos, "percent", "%"),
+            ("Relative throttle position", RelativeThrottlePos, "percent", "%"),
+            ("Throttle Position B", ThrottlePosB, "percent", "%"),
+            ("Throttle Actuator Control", ThrottleActuator, "percent", "%"),
         ),
         "body_electronics": (
             ("Ambient temperature", AmbientAirTemp, "degree_Celsius", "°C"),
@@ -427,15 +437,9 @@ class DiagnosticsOverviewScreen(CodeView):
     }
 
     diagnostic_placeholders = {
-        "body_safety": (
-            "Airbag and restraint status: module-specific DTC support pending",
-            "Seatbelt and occupant-system faults: unavailable",
-        ),
         "body_electronics": (
             "Body and comfort module DTCs: module-specific DTC support pending",
         ),
-        "brakes": ("Brake pressure: unavailable",),
-        "steering": ("Steering angle: unavailable",),
         "network_faults": (
             "Network/module DTCs: module-specific DTC support pending",
             "Module communication and bus status: unavailable",
@@ -445,7 +449,7 @@ class DiagnosticsOverviewScreen(CodeView):
         ),
     }
 
-    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain"}
+    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain", "stability"}
 
     def on_enter(self, *args):
         delay = self.manager.transition.duration + 0.05
@@ -484,6 +488,16 @@ class DiagnosticsOverviewScreen(CodeView):
         self.diagnostics_text = "\n".join(lines)
 
     def refresh_trouble_codes(self):
+        if self.diagnostic_group == "brakes":
+            self.refresh_brake_trouble_codes()
+            return
+        if self.diagnostic_group == "body_safety":
+            self.refresh_safety_system_trouble_codes()
+            return
+        if self.diagnostic_group == "steering":
+            self.refresh_steering_suspension_trouble_codes()
+            return
+
         if self.diagnostic_group not in self.dtc_supported_groups:
             self.trouble_codes_text = (
                 "Module-specific trouble codes are unavailable "
@@ -500,6 +514,174 @@ class DiagnosticsOverviewScreen(CodeView):
             self.trouble_codes_text = "Trouble codes:\n" + "\n".join(
                 f"{code}: {message}" for code, message in trouble_codes
             )
+
+    def refresh_brake_trouble_codes(self):
+        trouble_codes = api.get_dtc()
+        if trouble_codes is None:
+            self.trouble_codes_text = "Brake-system DTCs: unavailable"
+            return
+
+        abs_codes = []
+        fluid_codes = []
+        for code, message in trouble_codes:
+            normalized_code = str(code).strip().upper()
+            normalized_message = str(message).strip()
+            message_words = normalized_message.casefold().replace("-", " ")
+
+            if (
+                "abs" in message_words.split()
+                or "anti lock" in message_words
+                or "antilock" in message_words
+            ):
+                abs_codes.append((normalized_code, normalized_message))
+
+            if normalized_code.startswith("C0049") or "brake fluid" in message_words:
+                fluid_codes.append((normalized_code, normalized_message))
+
+        if abs_codes:
+            abs_status = "ABS status:\n" + "\n".join(
+                f"{code}: {message}" for code, message in abs_codes
+            )
+        else:
+            abs_status = (
+                "ABS status: Working"
+            )
+
+        if fluid_codes:
+            fluid_status = "Brake-fluid level:\n" + "\n".join(
+                f"{code}: {message}" for code, message in fluid_codes
+            )
+        else:
+            fluid_status = (
+                "Brake-fluid level: OK"
+            )
+
+        self.trouble_codes_text = f"{abs_status}\n{fluid_status}"
+
+
+    @staticmethod
+    def classify_safety_system_dtcs(trouble_codes):
+        if trouble_codes is None:
+            return None
+
+        categories = {
+            "Airbag systems": [],
+            "Seatbelt systems": [],
+            "Other restraint systems": [],
+        }
+        for code, message in trouble_codes:
+            normalized_message = (
+                str(message).strip().casefold().replace("-", " ").replace("_", " ")
+            )
+            message_words = normalized_message.split()
+            formatted_code = (str(code).strip(), str(message).strip())
+
+            if any(
+                term in normalized_message
+                for term in (
+                    "seatbelt",
+                    "seat belt",
+                    "pretensioner",
+                    "pre tensioner",
+                    "buckle",
+                )
+            ):
+                categories["Seatbelt systems"].append(formatted_code)
+            elif any(
+                term in normalized_message
+                for term in (
+                    "airbag",
+                    "air bag",
+                    "supplemental restraint",
+                    "squib",
+                    "crash sensor",
+                    "impact sensor",
+                    "deployment control",
+                )
+            ) or "srs" in message_words:
+                categories["Airbag systems"].append(formatted_code)
+            elif any(
+                term in normalized_message
+                for term in (
+                    "occupant",
+                    "restraint",
+                    "child seat",
+                    "passenger detection",
+                    "rollover",
+                )
+            ):
+                categories["Other restraint systems"].append(formatted_code)
+
+        return categories
+
+    def refresh_safety_system_trouble_codes(self):
+        categories = self.classify_safety_system_dtcs(api.get_dtc())
+        if categories is None:
+            self.trouble_codes_text = "Safety-system DTC status: unavailable"
+            return
+
+        lines = []
+        for category, codes in categories.items():
+            status = "Malfunctioning" if codes else "OK"
+            lines.append(f"{category}: {status}")
+            lines.extend(f"  {code}: {message}" for code, message in codes)
+        self.trouble_codes_text = "\n".join(lines)
+
+    @staticmethod
+    def classify_steering_suspension_dtcs(trouble_codes):
+        if trouble_codes is None:
+            return None
+
+        categories = {
+            "Steering systems": [],
+            "Suspension sensors/systems": [],
+        }
+        steering_terms = (
+            "power steering",
+            "electric power steering",
+            "steering angle",
+            "steering torque",
+            "steering position",
+            "steering sensor",
+            "steering assist",
+            "steering motor",
+            "steering column",
+        )
+        suspension_terms = (
+            "suspension",
+            "ride height",
+            "damper",
+            "shock absorber",
+            "wheel travel",
+            "level control",
+            "air suspension",
+        )
+
+        for code, message in trouble_codes:
+            normalized_message = (
+                str(message).strip().casefold().replace("-", " ").replace("_", " ")
+            )
+            formatted_code = (str(code).strip(), str(message).strip())
+
+            if any(term in normalized_message for term in steering_terms):
+                categories["Steering systems"].append(formatted_code)
+            if any(term in normalized_message for term in suspension_terms):
+                categories["Suspension sensors/systems"].append(formatted_code)
+
+        return categories
+
+    def refresh_steering_suspension_trouble_codes(self):
+        categories = self.classify_steering_suspension_dtcs(api.get_dtc())
+        if categories is None:
+            self.trouble_codes_text = "Steering/suspension DTC status: unavailable"
+            return
+
+        lines = []
+        for category, codes in categories.items():
+            status = "Malfunctioning" if codes else "OK"
+            lines.append(f"{category}: {status}")
+            lines.extend(f"  {code}: {message}" for code, message in codes)
+        self.trouble_codes_text = "\n".join(lines)
 
 
 class TimeGraph(Graph):
@@ -798,10 +980,18 @@ class CCodeView(LiveWidgetCodeView):
 
 class BodySafetyWidget(BoxLayout):
     text = StringProperty("")
-    safetyStat = StringProperty("Safety-system status unavailable")
+    safetyStat = StringProperty("Safety Systems: unavailable")
 
     def refresh_data(self, dt=0):
-        self.safetyStat = "TODO: Good or Bad"
+        categories = DiagnosticsOverviewScreen.classify_safety_system_dtcs(
+            api.get_dtc()
+        )
+        if categories is None:
+            self.safetyStat = "Safety Systems: unavailable"
+        elif any(categories.values()):
+            self.safetyStat = "Safety Systems: Malfunctioning"
+        else:
+            self.safetyStat = "Safety Systems: OK"
 
 
 class ElectronicComponentWidget(BoxLayout):

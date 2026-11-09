@@ -23,12 +23,36 @@ def test_body_widgets_are_available_to_the_body_settings_page():
     }
 
 
-def test_safety_widget_marks_module_dtc_data_as_pending():
+@patch("main.api.get_dtc", return_value=[])
+def test_safety_widget_shows_ok_when_no_safety_dtcs_are_returned(mock_get_dtc):
     widget = BodySafetyWidget()
 
     widget.refresh_data()
 
-    assert widget.safetyStat == "Airbag/seatbelt DTCs: support pending"
+    assert widget.safetyStat == "Safety Systems: OK"
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=[("B0001", "Airbag deployment control fault")])
+def test_safety_widget_shows_malfunctioning_when_a_safety_dtc_is_returned(
+    mock_get_dtc,
+):
+    widget = BodySafetyWidget()
+
+    widget.refresh_data()
+
+    assert widget.safetyStat == "Safety Systems: Malfunctioning"
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=None)
+def test_safety_widget_shows_unavailable_when_dtc_request_fails(mock_get_dtc):
+    widget = BodySafetyWidget()
+
+    widget.refresh_data()
+
+    assert widget.safetyStat == "Safety Systems: unavailable"
+    mock_get_dtc.assert_called_once()
 
 
 @patch("main.api.request_instant", return_value=Q_(20, "degree_Celsius"))
@@ -70,16 +94,54 @@ def test_connectivity_widget_shows_adapter_status_and_module_voltage(
     mock_request.assert_called_once()
 
 
-@patch("main.api.get_dtc")
-def test_body_diagnostics_use_placeholder_until_module_dtc_support(mock_get_dtc):
+@patch("main.api.get_dtc", return_value=[])
+def test_body_diagnostics_show_each_safety_category_as_ok(mock_get_dtc):
     screen = DiagnosticsOverviewScreen(diagnostic_group="body_safety")
 
     screen.refresh_trouble_codes()
     screen.refresh_diagnostics()
 
-    assert "module-specific DTC support pending" in screen.diagnostics_text
-    assert "module-specific trouble codes are unavailable" in screen.trouble_codes_text.lower()
-    mock_get_dtc.assert_not_called()
+    assert "Airbag systems: OK" in screen.trouble_codes_text
+    assert "Seatbelt systems: OK" in screen.trouble_codes_text
+    assert "Other restraint systems: OK" in screen.trouble_codes_text
+    assert "generic OBD may not include these modules" in screen.trouble_codes_text
+    mock_get_dtc.assert_called_once()
+
+
+@patch(
+    "main.api.get_dtc",
+    return_value=[
+        ("B0001", "Driver frontal stage 1 deployment control"),
+        ("B0070", "Driver seatbelt pretensioner circuit"),
+        ("B0080", "Occupant classification sensor circuit"),
+        ("P0128", "Coolant thermostat"),
+    ],
+)
+def test_body_safety_diagnostics_report_matching_airbag_and_seatbelt_dtcs(
+    mock_get_dtc,
+):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="body_safety")
+
+    screen.refresh_trouble_codes()
+
+    assert "Airbag systems: Malfunctioning" in screen.trouble_codes_text
+    assert "  B0001: Driver frontal stage 1 deployment control" in screen.trouble_codes_text
+    assert "Seatbelt systems: Malfunctioning" in screen.trouble_codes_text
+    assert "  B0070: Driver seatbelt pretensioner circuit" in screen.trouble_codes_text
+    assert "Other restraint systems: Malfunctioning" in screen.trouble_codes_text
+    assert "  B0080: Occupant classification sensor circuit" in screen.trouble_codes_text
+    assert "P0128" not in screen.trouble_codes_text
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=None)
+def test_body_safety_diagnostics_report_unavailable_dtc_query(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="body_safety")
+
+    screen.refresh_trouble_codes()
+
+    assert screen.trouble_codes_text == "Safety-system DTC status: unavailable"
+    mock_get_dtc.assert_called_once()
 
 
 @patch("main.api.bt_connection_status", return_value=False)

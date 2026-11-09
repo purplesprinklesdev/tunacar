@@ -85,3 +85,85 @@ def test_chassis_diagnostic_groups_are_available():
         "steering",
     }.issubset(DiagnosticsOverviewScreen.diagnostic_readings)
 
+
+@patch(
+    "main.api.get_dtc",
+    return_value=[
+        ("C0049", "Brake Fluid Level Sensor Circuit"),
+        ("C0110", "ABS Pump Motor Circuit"),
+        ("P0128", "Coolant thermostat"),
+    ],
+)
+def test_brake_diagnostics_display_abs_and_brake_fluid_dtcs(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="brakes")
+
+    screen.refresh_trouble_codes()
+
+    assert "C0110: ABS Pump Motor Circuit" in screen.trouble_codes_text
+    assert "C0049: Brake Fluid Level Sensor Circuit" in screen.trouble_codes_text
+    assert "P0128" not in screen.trouble_codes_text
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=[])
+def test_brake_diagnostics_caveat_when_no_matching_dtcs_are_returned(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="brakes")
+
+    screen.refresh_trouble_codes()
+
+    assert "generic query may not include ABS-module codes" in screen.trouble_codes_text
+    assert "this query does not measure fluid level" in screen.trouble_codes_text
+
+
+@patch("main.api.get_dtc", return_value=None)
+def test_brake_diagnostics_report_unavailable_dtcs(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="brakes")
+
+    screen.refresh_trouble_codes()
+
+    assert screen.trouble_codes_text == "Brake-system DTCs: unavailable"
+
+
+@patch(
+    "main.api.get_dtc",
+    return_value=[
+        ("C1234", "Power steering angle sensor circuit"),
+        ("C2345", "Suspension ride height sensor fault"),
+        ("P0128", "Coolant thermostat"),
+    ],
+)
+def test_steering_diagnostics_separate_steering_and_suspension_dtcs(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="steering")
+
+    screen.refresh_trouble_codes()
+
+    assert "Steering systems: Malfunctioning" in screen.trouble_codes_text
+    assert "C1234: Power steering angle sensor circuit" in screen.trouble_codes_text
+    assert "Suspension sensors/systems: Malfunctioning" in screen.trouble_codes_text
+    assert "C2345: Suspension ride height sensor fault" in screen.trouble_codes_text
+    assert "P0128" not in screen.trouble_codes_text
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=[])
+def test_steering_diagnostics_show_ok_when_no_related_dtcs_are_returned(
+    mock_get_dtc,
+):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="steering")
+
+    screen.refresh_trouble_codes()
+
+    assert "Steering systems: OK" in screen.trouble_codes_text
+    assert "Suspension sensors/systems: OK" in screen.trouble_codes_text
+    assert "generic OBD may not include steering or suspension modules" in screen.trouble_codes_text
+    mock_get_dtc.assert_called_once()
+
+
+@patch("main.api.get_dtc", return_value=None)
+def test_steering_diagnostics_show_unavailable_when_dtc_query_fails(mock_get_dtc):
+    screen = DiagnosticsOverviewScreen(diagnostic_group="steering")
+
+    screen.refresh_trouble_codes()
+
+    assert screen.trouble_codes_text == "Steering/suspension DTC status: unavailable"
+    mock_get_dtc.assert_called_once()

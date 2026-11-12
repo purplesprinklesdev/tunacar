@@ -1,7 +1,9 @@
 import pint
+from typing import Callable
 
 from src import defaults
-from src.bc import bc, poller
+from src.bc import alert_poller, bc, poller
+from src.data.Alert import Alert, AlertType
 from src.data.DataTypes import DBWriteable, OBDQueryable
 from src.data.DTCCommand import DTCCommand
 
@@ -39,9 +41,16 @@ def clear_dtc():
     """
     bc.query_dtc(DTCCommand.CLEAR_DTC)
 
-# TODO: Implement
-#def get_alerts():
-#    return 0
+def start_polling_alerts(callback: Callable[[Alert], None], frequency: float = defaults.POLLING_FREQUENCY):
+    """Start checking alertable data types and call back for out-of-range values.
+
+    The callback receives an Alert instance for each out-of-range reading.
+    """
+    return alert_poller.start_polling_alerts(callback, frequency)
+
+def stop_polling_alerts():
+    """Stop the alert polling service."""
+    return alert_poller.stop_polling_alerts()
 
 def start_polling(type: OBDQueryable, frequency: float = defaults.POLLING_FREQUENCY,
                   write_data: bool = True, callback = None):

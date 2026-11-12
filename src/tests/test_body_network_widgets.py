@@ -8,8 +8,11 @@ from main import (
     DiagnosticsOverviewScreen,
     ElectronicComponentWidget,
     NetworkFaultsWidget,
+    TunaCar,
     UCodesView,
+    WidgetInfoPopup,
 )
+from kivy.metrics import dp
 from src.data.UnitSystem import metric
 
 
@@ -70,6 +73,20 @@ def test_network_widgets_are_available_to_the_network_settings_page():
         "Network Faults": NetworkFaultsWidget,
         "Connectivity": ConnectivityWidget,
     }
+
+
+def test_widget_info_popup_opens_with_fixed_size_and_description():
+    description = "Information about this widget."
+    popup = WidgetInfoPopup(text=description)
+
+    assert popup.text == description
+    assert tuple(popup.size) == (dp(420), dp(220))
+    assert popup.auto_dismiss is False
+
+    with patch.object(WidgetInfoPopup, "open") as mock_open:
+        TunaCar().show_widget_info(description)
+
+    mock_open.assert_called_once()
 
 
 def test_network_fault_widget_marks_module_dtc_data_as_pending():

@@ -182,6 +182,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Network faults reports faults related to communication between electronic modules. Availability depends on the diagnostic information supported by the vehicle.")
 
 <ConnectivityWidget>:
     size_hint_y: None
@@ -227,3 +228,4 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Connectivity shows whether the OBD adapter is connected and displays the vehicle control module's reported voltage.")

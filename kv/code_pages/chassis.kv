@@ -183,6 +183,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Brakes shows estimated deceleration from changes in vehicle speed and reports related brake-system faults when available.")
 
 <StabilityAndTractionWidget>:
     size_hint_y: None
@@ -228,6 +229,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Stability and traction relates to systems that help maintain grip and control. This widget displays available throttle and engine-load readings and related fault information.")
 
 <SteeringAndSuspensionWidget>:
     size_hint_y: None
@@ -273,3 +275,4 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Steering and suspension covers systems that control steering response and ride. Reports faults when they occur.")

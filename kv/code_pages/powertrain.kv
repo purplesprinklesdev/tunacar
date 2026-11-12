@@ -183,6 +183,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Fuel shows the vehicle's reported fuel level. Use the graph to review how that reading changes over time.")
 
 <EnginePerformanceWidget>:
     size_hint_y: None
@@ -228,6 +229,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Engine performance shows engine speed and related diagnostic readings such as load, temperature, throttle position, and airflow.")
 
 <EmissionsWidget>:
     size_hint_y: None
@@ -273,6 +275,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Emissions covers fuel trims, oxygen-sensor readings, exhaust temperature, and EGR information used to assess emissions-related engine systems.")
 
 <TransmissionWidget>:
     size_hint_y: None
@@ -318,6 +321,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Transmission shows vehicle and engine readings along with related diagnostic codes to help assess transmission operation.")
 
 
 <DriveTrainWidget>:
@@ -364,6 +368,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Drive train covers how power is delivered from the engine through the drivetrain to the wheels. Its readings include engine load, speed, throttle, and airflow.")
 
 <SpeedWidget>:
     size_hint_y: None
@@ -410,6 +415,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Speed shows the vehicle's reported speed and lets you review changes in speed over time.")
 
 <DiagnosticsOverviewScreen>:
     BoxLayout:

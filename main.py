@@ -15,6 +15,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.lang import Builder
 from kivy.uix.gridlayout import GridLayout
+from kivy.uix.modalview import ModalView
 from kivy.core.window import Window
 from kivy.metrics import dp
 from kivy.uix.spinner import Spinner
@@ -139,6 +140,15 @@ class BCodeWidget(BoxLayout):
 
 class UCodeWidget(BoxLayout):
     text = StringProperty("")
+
+class WidgetInfoPopup(ModalView):
+    text = StringProperty("")
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.size_hint = (None, None)
+        self.size = (dp(420), dp(220))
+        self.auto_dismiss = False
 
 class WidgetPage(Screen):
     widget_types = {
@@ -1170,6 +1180,9 @@ class TunaCar(App):
     brightness = NumericProperty(5)
     preferred_units = StringProperty("Metric")
     icon_dir = StringProperty(ICON_DIR)
+
+    def show_widget_info(self, text):
+        WidgetInfoPopup(text=text).open()
 
     def build(self):
         if not api.db_open(DB_PATH):

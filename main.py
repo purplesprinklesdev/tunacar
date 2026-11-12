@@ -27,7 +27,6 @@ from datetime import date, timedelta, datetime
 import os
 from src import api, defaults
 from src.data.DataTypes import (
-    AmbientAirTemp,
     CatalystTempB1S1,
     CommandedEGR,
     CoolantTemp,
@@ -51,7 +50,15 @@ from src.data.DataTypes import (
 from src.data.UnitSystem import metric
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
+ICON_DIR = os.path.join(KV_DIR, "images")
 Q_ = metric.Quantity
+
+IMPERIAL_UNITS = {
+    "degree_Celsius": ("degree_Fahrenheit", "°F"),
+    "kilometer / hour": ("mile / hour", "mph"),
+    "gram / second": ("pound / minute", "lb/min"),
+    "meter / second ** 2": ("foot / second ** 2", "ft/s²"),
+}
 
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
@@ -60,11 +67,23 @@ emulator = None
 debug = defaults.DEBUG_MODE
 
 
+def get_display_unit(unit, unit_label):
+    app = App.get_running_app()
+    if app is not None and app.preferred_units == "Imperial":
+        return IMPERIAL_UNITS.get(unit, (unit, unit_label))
+    return unit, unit_label
+
+
+def format_quantity(quantity, unit, unit_label):
+    display_unit, display_label = get_display_unit(unit, unit_label)
+    return f"{quantity.to(display_unit).magnitude:.1f} {display_label}"
+
+
 def format_obd_reading(data_type, unit, unit_label):
     quantity = api.request_instant(data_type())
     if quantity is None:
         return "Unavailable"
-    return f"{quantity.to(unit).magnitude:.1f} {unit_label}"
+    return format_quantity(quantity, unit, unit_label)
 
 
 class SettingRow(BoxLayout):
@@ -247,8 +266,10 @@ class TransmissionWidget(BoxLayout):
             self.transmission = "RPM-to-speed ratio: — (stopped)"
             return
 
-        ratio = engine_speed.to("rpm").magnitude / speed_kmh
-        self.transmission = f"RPM-to-speed ratio:\n {ratio:.1f} rpm/(km/h)"
+        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
+        speed = vehicle_speed.to(speed_unit).magnitude
+        ratio = engine_speed.to("rpm").magnitude / speed
+        self.transmission = f"RPM-to-speed ratio:\n {ratio:.1f} rpm/({speed_label})"
 
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
@@ -270,7 +291,7 @@ class SpeedWidget(BoxLayout):
         if quantity is None:
             self.speed = "Speed unavailable"
             return
-        self.speed = f"Speed: {quantity.to('kilometer / hour').magnitude:.1f} km/h"
+        self.speed = f"Speed: {format_quantity(quantity, 'kilometer / hour', 'km/h')}"
 
 class BrakeWidget(BoxLayout):
     text = StringProperty("")
@@ -301,7 +322,12 @@ class BrakeWidget(BoxLayout):
                 self.brakeStat = "Sampling speed for deceleration..."
             elif speed_mps < previous_speed:
                 deceleration = (previous_speed - speed_mps) / elapsed
-                self.brakeStat = f"Estimated deceleration:\n {deceleration:.1f} m/s²"
+                deceleration_quantity = Q_(
+                    deceleration, "meter / second ** 2"
+                )
+                self.brakeStat = "Estimated deceleration: " + format_quantity(
+                    deceleration_quantity, "meter / second ** 2", "m/s²"
+                )
             else:
                 self.brakeStat = "No deceleration"
 
@@ -428,28 +454,12 @@ class DiagnosticsOverviewScreen(CodeView):
             ("Throttle Position B", ThrottlePosB, "percent", "%"),
             ("Throttle Actuator Control", ThrottleActuator, "percent", "%"),
         ),
-        "body_electronics": (
-            ("Ambient temperature", AmbientAirTemp, "degree_Celsius", "°C"),
-        ),
         "network_connectivity": (
             ("Control module voltage", ControlModuleVoltage, "volt", "V"),
         ),
     }
 
-    diagnostic_placeholders = {
-        "body_electronics": (
-            "Body and comfort module DTCs: module-specific DTC support pending",
-        ),
-        "network_faults": (
-            "Network/module DTCs: module-specific DTC support pending",
-            "Module communication and bus status: unavailable",
-        ),
-        "network_connectivity": (
-            "Module communication DTCs: module-specific DTC support pending",
-        ),
-    }
-
-    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain", "stability"}
+    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain", "stability", "network_connectivity"}
 
     def on_enter(self, *args):
         delay = self.manager.transition.duration + 0.05
@@ -484,7 +494,6 @@ class DiagnosticsOverviewScreen(CodeView):
         if self.diagnostic_group == "network_connectivity":
             connection = "Connected" if api.bt_connection_status() else "Disconnected"
             lines.insert(0, f"OBD adapter: {connection}")
-        lines.extend(self.diagnostic_placeholders.get(self.diagnostic_group, ()))
         self.diagnostics_text = "\n".join(lines)
 
     def refresh_trouble_codes(self):
@@ -496,6 +505,12 @@ class DiagnosticsOverviewScreen(CodeView):
             return
         if self.diagnostic_group == "steering":
             self.refresh_steering_suspension_trouble_codes()
+            return
+        if self.diagnostic_group == "body_electronics":
+            self.refresh_body_electronics_trouble_codes()
+            return
+        if self.diagnostic_group == "network_faults":
+            self.refresh_network_fault_trouble_codes()
             return
 
         if self.diagnostic_group not in self.dtc_supported_groups:
@@ -674,6 +689,98 @@ class DiagnosticsOverviewScreen(CodeView):
         categories = self.classify_steering_suspension_dtcs(api.get_dtc())
         if categories is None:
             self.trouble_codes_text = "Steering/suspension DTC status: unavailable"
+            return
+
+        lines = []
+        for category, codes in categories.items():
+            status = "Malfunctioning" if codes else "OK"
+            lines.append(f"{category}: {status}")
+            lines.extend(f"  {code}: {message}" for code, message in codes)
+        self.trouble_codes_text = "\n".join(lines)
+
+    @staticmethod
+    def classify_body_electronics_dtcs(trouble_codes):
+        if trouble_codes is None:
+            return None
+
+        categories = {
+            "Body electronics": [],
+            "Windows": [],
+        }
+        body_electronics_terms = (
+            "body",
+            "comfort module",
+            "door",
+            "window",
+            "mirror",
+            "seat",
+            "lighting",
+            "wiper",
+        )
+        window_terms = (
+            "window",
+            "window motor",
+            "window regulator",
+            "window switch",
+        )
+
+        for code, message in trouble_codes:
+            normalized_message = (
+                str(message).strip().casefold().replace("-", " ").replace("_", " ")
+            )
+            formatted_code = (str(code).strip(), str(message).strip())
+
+            if any(term in normalized_message for term in body_electronics_terms):
+                categories["Body electronics"].append(formatted_code)
+            if any(term in normalized_message for term in window_terms):
+                categories["Windows"].append(formatted_code)
+
+        return categories
+
+    def refresh_body_electronics_trouble_codes(self):
+        categories = self.classify_body_electronics_dtcs(api.get_dtc())
+        if categories is None:
+            self.trouble_codes_text = "Body electronics DTC status: unavailable"
+            return
+
+        lines = []
+        for category, codes in categories.items():
+            status = "Malfunctioning" if codes else "OK"
+            lines.append(f"{category}: {status}")
+            lines.extend(f"  {code}: {message}" for code, message in codes)
+        self.trouble_codes_text = "\n".join(lines)
+    
+    @staticmethod
+    def classify_network_fault_dtcs(trouble_codes):
+        if trouble_codes is None:
+            return None
+
+        categories = {
+            "Network faults": [],
+        }
+        network_fault_terms = (
+            "network",
+            "communication",
+            "bus",
+            "can",
+            "lin",
+        )
+
+        for code, message in trouble_codes:
+            normalized_message = (
+                str(message).strip().casefold().replace("-", " ").replace("_", " ")
+            )
+            formatted_code = (str(code).strip(), str(message).strip())
+
+            if any(term in normalized_message for term in network_fault_terms):
+                categories["Network faults"].append(formatted_code)
+
+        return categories
+
+    def refresh_network_fault_trouble_codes(self):
+        categories = self.classify_network_fault_dtcs(api.get_dtc())
+        if categories is None:
+            self.trouble_codes_text = "Network fault DTC status: unavailable"
             return
 
         lines = []
@@ -960,6 +1067,14 @@ class SpeedGraphView(CodeView):
             graph.xmax = len(buckets) - 1
             graph.x_tick_font_size = "9sp" if self.time_unit == "Month" else ""
             graph.x_tick_angle = 90 if self.time_unit == "Month" else 0
+        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
+        points = [
+            (x, Q_(speed, "kilometer / hour").to(speed_unit).magnitude)
+            for x, speed in points
+        ]
+        graph.ylabel = f"Speed ({speed_label})"
+        graph.ymax = 80 if speed_label == "mph" else 120
+        graph.y_ticks_major = 10 if speed_label == "mph" else 20
         graph.x_tick_texts = [b[0] for b in buckets]
         self.points = points
         self.plot.points = points
@@ -996,23 +1111,30 @@ class BodySafetyWidget(BoxLayout):
 
 class ElectronicComponentWidget(BoxLayout):
     text = StringProperty("")
-    ecStat = StringProperty("Ambient temperature: TODO")
+    ecStat = StringProperty("")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(AmbientAirTemp, "degree_Celsius", "°C")
-        self.ecStat = (
-            f"Ambient temperature: {reading}"
-            if reading != "Unavailable"
-            else "Ambient temperature: TODO"
-        )
+        categories = DiagnosticsOverviewScreen.classify_body_electronics_dtcs(api.get_dtc())
+        if categories is None:
+            self.ecStat = "Body electronics DTC status: unavailable"
+        elif any(categories.values()):
+            self.ecStat = "Body electronics DTC status: Malfunctioning"
+        else:
+            self.ecStat = "Body electronics DTC status: OK"
 
 
 class NetworkFaultsWidget(BoxLayout):
     text = StringProperty("")
-    networkStat = StringProperty("Module DTC support pending")
+    networkStat = StringProperty("")
 
     def refresh_data(self, dt=0):
-        self.networkStat = "TODO: Good or Bad"
+        categories = DiagnosticsOverviewScreen.classify_network_fault_dtcs(api.get_dtc())
+        if categories is None:
+            self.networkStat = "Network fault DTC status: unavailable"
+        elif any(categories.values()):
+            self.networkStat = "Network fault DTC status: Malfunctioning"
+        else:
+            self.networkStat = "Network fault DTC status: OK"
 
 
 class ConnectivityWidget(BoxLayout):
@@ -1046,6 +1168,8 @@ class SettingsScreen(Screen):
 
 class TunaCar(App):
     brightness = NumericProperty(5)
+    preferred_units = StringProperty("Metric")
+    icon_dir = StringProperty(ICON_DIR)
 
     def build(self):
         if not api.db_open(DB_PATH):

@@ -85,9 +85,10 @@
                             size_hint_x: 0.5
 
                         Spinner:
-                            text: "Metric"
-                            values: ["Metric", "US"]
+                            text: app.preferred_units
+                            values: ["Metric", "Imperial"]
                             size_hint_x: 0.5
+                            on_text: app.preferred_units = self.text
 
                     BoxLayout:
                         size_hint_y: None

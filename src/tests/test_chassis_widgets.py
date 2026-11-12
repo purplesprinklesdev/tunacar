@@ -30,6 +30,24 @@ def test_brake_widget_estimates_deceleration_from_speed_samples(
     assert widget.brakeStat == "Estimated deceleration: 5.0 m/s²"
 
 
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant")
+@patch("main.time.monotonic", side_effect=[10.0, 11.0])
+def test_brake_widget_uses_imperial_deceleration(
+    mock_monotonic, mock_request, mock_app
+):
+    mock_request.side_effect = [
+        Q_(36, "kilometer / hour"),
+        Q_(18, "kilometer / hour"),
+    ]
+    widget = BrakeWidget()
+
+    widget.refresh_data()
+    widget.refresh_data()
+
+    assert widget.brakeStat == "Estimated deceleration: 16.4 ft/s²"
+
+
 @patch("main.api.request_instant", return_value=None)
 def test_brake_widget_reports_unavailable_speed(mock_request):
     widget = BrakeWidget()

@@ -1,8 +1,15 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from main import CodeView, DiagnosticsOverviewScreen, TransmissionWidget, format_obd_reading
-from src.data.DataTypes import RPM
+from main import (
+    CodeView,
+    DiagnosticsOverviewScreen,
+    SpeedWidget,
+    SpeedGraphView,
+    TransmissionWidget,
+    format_obd_reading,
+)
+from src.data.DataTypes import CoolantTemp, MAF, RPM
 from src.data.UnitSystem import metric
 
 Q_ = metric.Quantity
@@ -20,6 +27,48 @@ def test_format_obd_reading_converts_quantity(mock_request):
 def test_format_obd_reading_reports_unsupported_data(mock_request):
     assert format_obd_reading(RPM, "rpm", "rpm") == "Unavailable"
     mock_request.assert_called_once()
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(20, "degree_Celsius"))
+def test_format_obd_reading_uses_imperial_temperature(mock_request, mock_app):
+    assert format_obd_reading(CoolantTemp, "degree_Celsius", "°C") == "68.0 °F"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(10, "gram / second"))
+def test_format_obd_reading_uses_imperial_airflow(mock_request, mock_app):
+    assert format_obd_reading(MAF, "gram / second", "g/s") == "1.3 lb/min"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(30, "kilometer / hour"))
+def test_speed_widget_uses_imperial_units(mock_request, mock_app):
+    widget = SpeedWidget()
+
+    widget.refresh_data()
+
+    assert widget.speed == "Speed: 18.6 mph"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+def test_speed_graph_uses_imperial_units(mock_app):
+    hour = object()
+    graph = SimpleNamespace()
+    view = SimpleNamespace(
+        ids=SimpleNamespace(speed_graph=graph),
+        time_unit="Day",
+        hourly={hour: (30, 1)},
+        get_hour_buckets=lambda: [("Now", hour)],
+        plot=SimpleNamespace(points=[]),
+        point_plot=SimpleNamespace(points=[]),
+    )
+
+    SpeedGraphView.refresh_graph(view)
+
+    assert view.points == [(0, 18.64113576712002)]
+    assert graph.ylabel == "Speed (mph)"
+    assert graph.ymax == 80
 
 
 def test_each_powertrain_category_has_an_overview():
@@ -114,6 +163,20 @@ def test_transmission_widget_displays_rpm_to_speed_ratio(mock_request):
     widget.refresh_data()
 
     assert widget.transmission == "RPM-to-speed ratio:\n 50.0 rpm/(km/h)"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant")
+def test_transmission_widget_uses_imperial_speed_in_ratio(mock_request, mock_app):
+    mock_request.side_effect = [
+        Q_(1500, "rpm"),
+        Q_(30, "kilometer / hour"),
+    ]
+    widget = TransmissionWidget()
+
+    widget.refresh_data()
+
+    assert widget.transmission == "RPM-to-speed ratio:\n 80.5 rpm/(mph)"
 
 
 @patch("main.api.request_instant")

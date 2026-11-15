@@ -14,6 +14,7 @@ class AlertType(Enum):
     HIGH = "high"
 
 
+@dataclass
 class Alert:
     data_type: type[Alertable]
     alert_type: AlertType

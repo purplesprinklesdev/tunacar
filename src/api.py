@@ -4,7 +4,7 @@ from typing import Callable
 from src import defaults
 from src.bc import alert_poller, bc, poller
 from src.data.Alert import Alert, AlertType
-from src.data.DataTypes import DBWriteable, OBDQueryable
+from src.data.DataTypes import Alertable, DBWriteable, OBDQueryable
 from src.data.DTCCommand import DTCCommand
 
 
@@ -16,6 +16,10 @@ def request_instant(data: OBDQueryable):
     The current value of data as a pint Quantity
     """
     return bc.request_instant(data)
+
+def request_safe_range(data: Alertable) -> tuple[pint.Quantity, pint.Quantity]:
+    """Get the configured safe range for this alertable data point."""
+    return data.safe_range
 
 def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: int):
     """Request historical data points of the provided type from the repository

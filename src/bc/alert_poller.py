@@ -12,6 +12,8 @@ from src.data.UnitSystem import metric
 
 class AlertPoller:
     def __init__(self, callback, frequency):
+        if not frequency > 0:
+            raise ValueError("frequency must be greater than zero")
         self.callback = callback
         self.frequency = frequency
         self._scheduler = sched.scheduler(time.time, time.sleep)

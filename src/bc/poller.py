@@ -1,5 +1,5 @@
 
-import sched
+import threading
 import time
 
 from src.bc import bc
@@ -8,23 +8,33 @@ from src.repository import DBRepository
 
 
 def write_current_data(type: QueryableAndWriteable):
-    data = bc.request_instant(type)
-    DBRepository.db_create(data)
+    quantity = bc.request_instant(type)
+    if quantity is None:
+        return
+    type.quantity = quantity
+    DBRepository.db_create(type)
 
 class Poller:
     def __init__(self, type, frequency: float, write_data: bool, callback):
-        self._scheduler = sched.scheduler(time.time, time.sleep)
         self.type = type
         self.frequency = frequency
         self.write_data = write_data
         self.callback = callback
+        self._stop_event = threading.Event()
 
 
     def start(self):
-        self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
+        self._thread = threading.Thread(target=self._run, daemon=True)
+        self._thread.start()
 
     def stop(self):
-        self._scheduler.cancel(self._event)
+        self._stop_event.set()
+        if threading.current_thread() is not self._thread:
+            self._thread.join()
+
+    def _run(self):
+        while not self._stop_event.wait(self.frequency):
+            self._run_job()
 
     def _run_job(self):
         if self.write_data:
@@ -32,7 +42,6 @@ class Poller:
         if self.callback is not None:
             self.callback()
         self.last_poll_timestamp = time.time()
-        self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
 
 pollers = {}
 

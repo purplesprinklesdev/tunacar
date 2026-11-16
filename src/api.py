@@ -87,15 +87,16 @@ def bt_connection_status():
     """
     return bc.bt_connection_status()
 
-def bt_open(debug: bool = defaults.DEBUG_MODE):
+def bt_open(debug: bool = defaults.DEBUG_MODE, port: int = defaults.DEBUG_PORT):
     """Attempt to connect to the OBD-II Bluetooth Transmitter
     ## Parameters
      - debug: If True, connect to emulator via TCP. If False, connect to car via bluetooth
+     - port: TCP port to use if debug is True
     ## Returns
     True if the bluetooth connection was sucessfully established,
     False if the connection failed or if the connection was already open
     """
-    return bc.bt_open(debug)
+    return bc.bt_open(debug, port)
 
 def bt_close():
     """Attempt to close the connection to the OBD-II Bluetooth Transmitter

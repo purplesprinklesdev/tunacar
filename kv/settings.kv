@@ -85,9 +85,10 @@
                             size_hint_x: 0.5
 
                         Spinner:
-                            text: "Metric"
-                            values: ["Metric", "US"]
+                            text: app.preferred_units
+                            values: ["Metric", "Imperial"]
                             size_hint_x: 0.5
+                            on_text: app.preferred_units = self.text
 
                     BoxLayout:
                         size_hint_y: None
@@ -132,6 +133,7 @@
                 background_normal: ""
                 background_color: 0.7, 0.7, 0.7, 1
                 WidgetSettingsPanel:
+                    id: chassis_settings_panel
                     page_name: "CCodes"
 
             TabbedPanelItem:
@@ -139,6 +141,7 @@
                 background_normal: ""
                 background_color: 0.7, 0.7, 0.7, 1
                 WidgetSettingsPanel:
+                    id: body_settings_panel
                     page_name: "BCodes"
 
             TabbedPanelItem:
@@ -146,6 +149,7 @@
                 background_normal: ""
                 background_color: 0.7, 0.7, 0.7, 1
                 WidgetSettingsPanel:
+                    id: network_settings_panel
                     page_name: "UCodes"
 
         BoxLayout:

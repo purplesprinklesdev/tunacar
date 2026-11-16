@@ -1,4 +1,4 @@
-<SpeedGraphView>:
+<FuelGraphView>:
     BoxLayout:
         orientation: "horizontal"
 
@@ -101,6 +101,23 @@
                 spacing: 0
 
                 Button:
+                    text: "Dashboard >"
+                    halign: "right"
+                    valign: "middle"
+                    font_size: "24sp"
+                    size_hint_x: None
+                    width: self.texture_size[0] + dp(8)
+                    size_hint_y: None
+                    height: dp(40)
+                    padding: 0
+                    color: 0, 0, 0, 1
+                    background_normal: ""
+                    background_color: 0, 0, 0, 0
+                    on_release:
+                        app.root.transition.direction = "down"
+                        app.root.current = "home"
+
+                Button:
                     text: "Powertrain and Engine"
                     halign: "right"
                     valign: "middle"
@@ -114,11 +131,11 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "right"
+                        app.root.transition.direction = "down"
                         app.root.current = "PCodes"
 
                 Label:
-                    text: " > Speed"
+                    text: " > Fuel"
                     halign: "left"
                     valign: "middle"
                     text_size: self.size
@@ -133,10 +150,10 @@
                 spacing: dp(8)
 
                 TimeGraph:
-                    id: speed_graph
+                    id: fuel_graph
                     size_hint_x: 0.75
                     xlabel: "Time (Hours)"
-                    ylabel: "Speed (km/h)"
+                    ylabel: "Fuel level (%)"
                     x_ticks_major: 1
                     font_size: "11sp"
                     y_ticks_major: 20
@@ -147,7 +164,7 @@
                     xmin: 0
                     xmax: 6
                     ymin: 0
-                    ymax: 120
+                    ymax: 100
                     padding: 5
                     label_options: {"color": (0, 0, 0, 1)}
                     tick_color: 0, 0, 0, 1
@@ -156,7 +173,7 @@
 
                 # legend + time drop down menu
                 BoxLayout:
-                    id: speed_legend
+                    id: fuel_legend
                     size_hint_x: 0.25
                     orientation: "vertical"
                     spacing: dp(8) # small gap so the legend doesn't touch the dropdown
@@ -201,7 +218,7 @@
                                         size: self.width, dp(4)
 
                             Label:
-                                text: "Speed (Normal)"
+                                text: "Fuel rate (Normal)"
                                 color: 0, 0, 0, 1
                                 halign: "left"
                                 valign: "middle"
@@ -224,7 +241,7 @@
                                         size: self.width, dp(4)
 
                             Label:
-                                text: "Speed (Bad)"
+                                text: "Fuel rate (Bad)"
                                 color: 0, 0, 0, 1
                                 halign: "left"
                                 valign: "middle"
@@ -251,5 +268,5 @@
                             background_normal: ""
                             background_color: 0.47, 0.69, 0.83, 1
                             on_text:
-                                speed_graph.xlabel = "Time (" + {"Day": "Hours", "Week": "Days", "Month": "Days"}.get(self.text, "Days") + ")"
+                                fuel_graph.xlabel = "Time (" + {"Day": "Hours", "Week": "Days", "Month": "Days"}.get(self.text, "Days") + ")"
                                 root.set_time_unit(self.text)

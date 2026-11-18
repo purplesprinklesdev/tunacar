@@ -67,7 +67,7 @@ class AlertPoller:
 _alert_poller = None
 _alert_poller_lock = Lock()
 
-def start_polling_alerts(callback, frequency=defaults.POLLING_FREQUENCY):
+def start_polling_alerts(callback, frequency):
     """Start checking all registered alertable data types at a fixed interval."""
     global _alert_poller
     if not callable(callback):

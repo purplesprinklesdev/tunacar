@@ -3,8 +3,6 @@ import time
 
 import pint
 
-from src import defaults
-from src.bc.poller import get_poller
 from src.data.DataTypes import DBWriteable, OBDQueryable
 from src.data.UnitSystem import metric
 from src.repository import BTRepository, DBRepository
@@ -15,13 +13,10 @@ Q_ = metric.Quantity
 def request_instant(data: OBDQueryable):
     return BTRepository.query(data)
 
-def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int):
-    poller = get_poller(data_type)
-    poll_frequency = defaults.POLLING_FREQUENCY if poller is None else poller.frequency
-
+def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int, frequency: float):
     read_frequency = timescale.to("second") / resolution
     current = Q_(time.time(), "second")
-    fuzz_factor = Q_(poll_frequency * FUZZ_FACTOR_SCALE, "second")
+    fuzz_factor = Q_(frequency * FUZZ_FACTOR_SCALE, "second")
 
     result = []
     for i in range(resolution):

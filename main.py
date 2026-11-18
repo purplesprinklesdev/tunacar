@@ -8,38 +8,44 @@ Config.set('graphics', 'resizable', '0')
 Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
 # from turtle import width
-from kivy.app import App
-from kivy.uix.widget import Widget
-from kivy.uix.screenmanager import Screen, ScreenManager
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
-from kivy.lang import Builder
-from kivy.uix.gridlayout import GridLayout
-from kivy.uix.modalview import ModalView
-from kivy.core.window import Window
-from kivy.metrics import dp
-from kivy.uix.spinner import Spinner
-from kivy.properties import NumericProperty, ObjectProperty, StringProperty, ListProperty
-from kivy.clock import Clock
-from kivy_garden.graph import Graph, LinePlot, ScatterPlot
-from datetime import date, timedelta, datetime
-
 # connecting to backend!
 import os
+from datetime import date, datetime, timedelta
+
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.lang import Builder
+from kivy.metrics import dp
+from kivy.properties import (
+    ListProperty,
+    NumericProperty,
+    ObjectProperty,
+    StringProperty,
+)
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.modalview import ModalView
+from kivy.uix.screenmanager import Screen, ScreenManager
+from kivy.uix.spinner import Spinner
+from kivy.uix.widget import Widget
+from kivy_garden.graph import Graph, LinePlot, ScatterPlot
+
 from src import api, defaults
 from src.data.DataTypes import (
+    MAF,
+    O2B1S2,
+    RPM,
     CatalystTempB1S1,
     CommandedEGR,
-    CoolantTemp,
     ControlModuleVoltage,
+    CoolantTemp,
     EGRError,
     EngineLoad,
     EvaporativePurge,
     FuelLevel,
     LongFuelTrim1,
-    MAF,
-    O2B1S2,
-    RPM,
     RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
@@ -49,6 +55,7 @@ from src.data.DataTypes import (
     TimingAdvance,
 )
 from src.data.UnitSystem import metric
+
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 ICON_DIR = os.path.join(KV_DIR, "images")
@@ -362,7 +369,7 @@ class SteeringAndSuspensionWidget(BoxLayout):
         if categories is None:
             self.steeringStat = "Steering/suspension status: unavailable"
             return
-    
+
         for category, codes in categories.items():
             self.steeringStat = "Systems Malfunctioning" if codes else "Systems OK"
 
@@ -760,7 +767,7 @@ class DiagnosticsOverviewScreen(CodeView):
             lines.append(f"{category}: {status}")
             lines.extend(f"  {code}: {message}" for code, message in codes)
         self.trouble_codes_text = "\n".join(lines)
-    
+
     @staticmethod
     def classify_network_fault_dtcs(trouble_codes):
         if trouble_codes is None:
@@ -861,7 +868,6 @@ class FuelGraphView(CodeView):
         self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
         self.ids.fuel_graph.add_plot(self.point_plot)
         self.fuel = FuelLevel()
-        api.start_polling(self.fuel, 30)
 
     def on_enter(self, *args):
         self.load_history()
@@ -982,7 +988,6 @@ class SpeedGraphView(CodeView):
         self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
         self.ids.speed_graph.add_plot(self.point_plot)
         self.speed = Speed()
-        api.start_polling(self.speed)
 
     def on_enter(self, *args):
         self.load_history()
@@ -1276,8 +1281,6 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
-        api.stop_polling(FuelLevel())
-        api.stop_polling(Speed())
         api.bt_close()
         api.db_close()
 

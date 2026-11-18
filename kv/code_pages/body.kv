@@ -1,4 +1,4 @@
-<UCodesView>:
+<BCodeView>:
     BoxLayout:
         orientation: "horizontal"
 
@@ -115,11 +115,11 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "right"
+                        app.root.transition.direction = "down"
                         app.root.current = "home"
 
                 Label:
-                    text: " > Network"
+                    text: " > Body and Comfort"
                     halign: "left"
                     valign: "middle"
                     text_size: self.size
@@ -137,3 +137,95 @@
                     size_hint_y: None
                     height: self.minimum_height
                     spacing: dp(12)
+
+<BodySafetyWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        font_size: "24sp"
+        text: root.safetyStat
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Safety Systems"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "BodySafetyDiagnostics"
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Safety systems covers airbags, seatbelts, and other occupant restraints. It reports related fault codes when they are available.")
+
+<ElectronicComponentWidget>:
+    size_hint_y: None
+    height: dp(180)
+    orientation: "vertical"
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        font_size: "24sp"
+        text: root.ecStat
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Electronic Components"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "BodyElectronicsDiagnostics"
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Electronic components covers the car's body electronics, such as interior controls and sensors, and shows their reported status.")

@@ -1,5 +1,46 @@
 #:kivy 1.0.9
 
+<WidgetInfoPopup>:
+    background: ""
+    background_color: 0, 0, 0, 0
+
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(12)
+        canvas.before:
+            Color:
+                rgba: 1, 1, 1, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+            Color:
+                rgba: 0.6, 0.6, 0.6, 1
+            Line:
+                rectangle: self.x, self.y, self.width, self.height
+                width: dp(1)
+
+        BoxLayout:
+            size_hint_y: None
+            height: dp(36)
+
+            Widget:
+
+            Button:
+                text: "X"
+                size_hint: None, None
+                size: dp(36), dp(36)
+                color: 0, 0, 0, 1
+                background_normal: ""
+                background_color: 0, 0, 0, 0
+                on_release: root.dismiss()
+
+        Label:
+            text: root.text
+            color: 0, 0, 0, 1
+            text_size: self.width - dp(16), self.height - dp(16)
+            halign: "center"
+            valign: "middle"
+
 <HomeWidget>:
     size_hint_y: None
     height: dp(180)
@@ -20,11 +61,11 @@
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
 
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+    Image:
+        size_hint_y: 1
+        allow_stretch: True
+        keep_ratio: True
+        source: app.icon_dir + "/engine_icon.png"
 
     BoxLayout:
         size_hint_y: None
@@ -56,6 +97,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("The powertrain and engine cover the engine, transmission, drivetrain, and fuel systems. View their readings over time to understand how these mechanical systems are functioning.")
 
 
 <CCodeWidget>:
@@ -70,11 +112,11 @@
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
 
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+    Image:
+        size_hint_y: 1
+        allow_stretch: True
+        keep_ratio: True
+        source: app.icon_dir + "/chassis.png"
 
     BoxLayout:
         size_hint_y: None
@@ -95,7 +137,7 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
+                app.root.transition.direction = "up"
                 app.root.current = "CCodes"
 
         Button:
@@ -106,6 +148,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Chassis and dynamics cover braking, stability and traction, steering, and suspension. These systems help control the car's movement and handling.")
 
 <BCodeWidget>:
     size_hint_y: None
@@ -119,11 +162,11 @@
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
 
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+    Image:
+        size_hint_y: 1
+        allow_stretch: True
+        keep_ratio: True
+        source: app.icon_dir + "/body.png"
 
     BoxLayout:
         size_hint_y: None
@@ -144,7 +187,7 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
+                app.root.transition.direction = "up"
                 app.root.current = "BCodes"
 
         Button:
@@ -155,6 +198,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Body and comfort covers occupant safety systems and electronic components inside the car, helping you review their reported status.")
 
 <UCodeWidget>:
     size_hint_y: None
@@ -168,11 +212,11 @@
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
 
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+    Image:
+        size_hint_y: 1
+        allow_stretch: True
+        keep_ratio: True
+        source: app.icon_dir + "/network.png"
 
     BoxLayout:
         size_hint_y: None
@@ -193,7 +237,7 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
+                app.root.transition.direction = "up"
                 app.root.current = "UCodes"
 
         Button:
@@ -204,6 +248,7 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Network covers communication and connectivity between the car's electronic control modules, including reported network faults and adapter status.")
 
 <HomeScreen>:
     BoxLayout:

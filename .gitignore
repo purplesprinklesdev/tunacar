@@ -6,3 +6,4 @@ elm.log
 elm.log*
 .coverage
 htmlcov/
+*.db

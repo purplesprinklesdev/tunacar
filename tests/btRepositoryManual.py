@@ -5,6 +5,7 @@
 import sys
 
 from src import api
+from src import defaults
 from src.data import DataTypes
 from src.repository import BTRepository
 
@@ -19,7 +20,7 @@ print(
 )
 
 print(f"bt_connection_status() before Opening - Expected: False - Actual: {BTRepository.bt_connection_status()}")
-print(f"bt_open() return value - Expected: True - Actual: {BTRepository.bt_open()}")
+print(f"bt_open() return value - Expected: True - Actual: {BTRepository.bt_open(True, defaults.DEBUG_PORT)}")
 print(f"bt_connection_status() after Opening - Expected: True - Actual: {BTRepository.bt_connection_status()}")
 
 if BTRepository.bt_connection_status() is False:
@@ -46,7 +47,7 @@ print(
 )
 
 print(f"bt_connection_status() before Opening - Expected: False - Actual: {api.bt_connection_status()}")
-print(f"bt_open() return value - Expected: True - Actual: {api.bt_open()}")
+print(f"bt_open() return value - Expected: True - Actual: {api.bt_open(True, defaults.DEBUG_PORT)}")
 print(f"bt_connection_status() after Opening - Expected: True - Actual: {api.bt_connection_status()}")
 
 if api.bt_connection_status() is False:

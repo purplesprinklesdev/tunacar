@@ -1,4 +1,4 @@
-<PCodeView>:
+<CCodeView>:
     BoxLayout:
         orientation: "horizontal"
 
@@ -119,7 +119,7 @@
                         app.root.current = "home"
 
                 Label:
-                    text: " > Powertrain and Engine"
+                    text: " > Chassis and Dynamics"
                     halign: "left"
                     valign: "middle"
                     text_size: self.size
@@ -137,10 +137,11 @@
                     size_hint_y: None
                     height: self.minimum_height
                     spacing: dp(12)
-<FuelWidget>:
+
+<BrakeWidget>:
     size_hint_y: None
     height: dp(180)
-    id: fuel_widget
+    id: brake_widget
     orientation: "vertical"
     canvas.after:
         Color:
@@ -152,12 +153,13 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "?"
+        font_size: "24sp"
+        text: root.brakeStat
     BoxLayout:
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -167,12 +169,12 @@
         Button:
             size_hint_x: 0.7
             color: 0, 0, 0, 1
-            text: "Fuel"
+            text: "Brakes"
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "FuelGraph"
+                app.root.transition.direction = "up"
+                app.root.current = "BrakeDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -181,52 +183,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Brakes shows estimated deceleration from changes in vehicle speed and reports related brake-system faults when available.")
 
-<EnginePerformanceWidget>:
-    size_hint_y: None
-    height: dp(180)
-    orientation: "vertical"
-    canvas.after:
-        Color:
-            rgba: 0.7, 0.7, 0.7, 1
-        Line:
-            rectangle: self.x, self.y, self.width, self.height
-            width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
-    BoxLayout:
-        size_hint_y: None
-        height: dp(40)
-        orientation: "horizontal"
-        
-        canvas.before:
-            Color:
-                rgba: 0.7, 0.7, 0.7, 1
-            Rectangle:
-                pos: self.pos
-                size: self.size
-        Button:
-            size_hint_x: 0.7
-            color: 0, 0, 0, 1
-            text: "Engine Performance"
-            background_normal: ""
-            background_color: 0.7, 0.7, 0.7, 1
-            on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "PCodes"
-        Button:
-            text: "?"
-            size_hint_y: None
-            height: dp(40)
-            size_hint_x: None
-            width: dp(40)
-            background_normal: ""
-            background_color: 0.47, 0.69, 0.83, 1
-
-<EmissionsWidget>:
+<StabilityAndTractionWidget>:
     size_hint_y: None
     height: dp(180)
     orientation: "vertical"
@@ -240,12 +199,13 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.stabilityStat
     BoxLayout:
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -255,12 +215,12 @@
         Button:
             size_hint_x: 0.7
             color: 0, 0, 0, 1
-            text: "Emissions"
+            text: "Stability and Traction"
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "PCodes"
+                app.root.transition.direction = "up"
+                app.root.current = "StabilityDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -269,8 +229,9 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Stability and traction relates to systems that help maintain grip and control. This widget displays available throttle and engine-load readings and related fault information.")
 
-<TransmissionWidget>:
+<SteeringAndSuspensionWidget>:
     size_hint_y: None
     height: dp(180)
     orientation: "vertical"
@@ -284,12 +245,13 @@
         size_hint_y: 0.7
         height: dp(140)
         color: 0, 0, 0, 1
-        text: "This will probably be an image later"
+        font_size: "24sp"
+        text: root.steeringStat
     BoxLayout:
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -299,12 +261,12 @@
         Button:
             size_hint_x: 0.7
             color: 0, 0, 0, 1
-            text: "Transmission"
+            text: "Steering and Suspension"
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "PCodes"
+                app.root.transition.direction = "up"
+                app.root.current = "SteeringDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -313,93 +275,4 @@
             width: dp(40)
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
-
-
-<DriveTrainWidget>:
-    size_hint_y: None
-    height: dp(180)
-    orientation: "vertical"
-    canvas.after:
-        Color:
-            rgba: 0.7, 0.7, 0.7, 1
-        Line:
-            rectangle: self.x, self.y, self.width, self.height
-            width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
-    BoxLayout:
-        size_hint_y: None
-        height: dp(40)
-        orientation: "horizontal"
-        
-        canvas.before:
-            Color:
-                rgba: 0.7, 0.7, 0.7, 1
-            Rectangle:
-                pos: self.pos
-                size: self.size
-        Button:
-            size_hint_x: 0.7
-            color: 0, 0, 0, 1
-            text: "Drive Train"
-            background_normal: ""
-            background_color: 0.7, 0.7, 0.7, 1
-            on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "PCodes"
-        Button:
-            text: "?"
-            size_hint_y: None
-            height: dp(40)
-            size_hint_x: None
-            width: dp(40)
-            background_normal: ""
-            background_color: 0.47, 0.69, 0.83, 1
-
-<SpeedWidget>:
-    size_hint_y: None
-    height: dp(180)
-    id: speed_widget
-    orientation: "vertical"
-    canvas.after:
-        Color:
-            rgba: 0.7, 0.7, 0.7, 1
-        Line:
-            rectangle: self.x, self.y, self.width, self.height
-            width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        text: "This will probably be an image later"
-    BoxLayout:
-        size_hint_y: None
-        height: dp(40)
-        orientation: "horizontal"
-        
-        canvas.before:
-            Color:
-                rgba: 0.7, 0.7, 0.7, 1
-            Rectangle:
-                pos: self.pos
-                size: self.size
-        Button:
-            size_hint_x: 0.7
-            color: 0, 0, 0, 1
-            text: "Speed"
-            background_normal: ""
-            background_color: 0.7, 0.7, 0.7, 1
-            on_release:
-                app.root.transition.direction = "left"
-                app.root.current = "SpeedGraph"
-        Button:
-            text: "?"
-            size_hint_y: None
-            height: dp(40)
-            size_hint_x: None
-            width: dp(40)
-            background_normal: ""
-            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Steering and suspension covers systems that control steering response and ride. Reports faults when they occur.")

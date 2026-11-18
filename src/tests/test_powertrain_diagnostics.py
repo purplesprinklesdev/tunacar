@@ -1,0 +1,198 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from main import (
+    CodeView,
+    DiagnosticsOverviewScreen,
+    SpeedWidget,
+    SpeedGraphView,
+    TransmissionWidget,
+    format_obd_reading,
+)
+from src.data.DataTypes import CoolantTemp, MAF, RPM
+from src.data.UnitSystem import metric
+
+Q_ = metric.Quantity
+
+
+@patch("main.api.request_instant")
+def test_format_obd_reading_converts_quantity(mock_request):
+    mock_request.return_value = Q_(1200, "revolutions_per_minute")
+
+    assert format_obd_reading(RPM, "rpm", "rpm") == "1200.0 rpm"
+    mock_request.assert_called_once()
+
+
+@patch("main.api.request_instant", return_value=None)
+def test_format_obd_reading_reports_unsupported_data(mock_request):
+    assert format_obd_reading(RPM, "rpm", "rpm") == "Unavailable"
+    mock_request.assert_called_once()
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(20, "degree_Celsius"))
+def test_format_obd_reading_uses_imperial_temperature(mock_request, mock_app):
+    assert format_obd_reading(CoolantTemp, "degree_Celsius", "°C") == "68.0 °F"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(10, "gram / second"))
+def test_format_obd_reading_uses_imperial_airflow(mock_request, mock_app):
+    assert format_obd_reading(MAF, "gram / second", "g/s") == "1.3 lb/min"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant", return_value=Q_(30, "kilometer / hour"))
+def test_speed_widget_uses_imperial_units(mock_request, mock_app):
+    widget = SpeedWidget()
+
+    widget.refresh_data()
+
+    assert widget.speed == "Speed: 18.6 mph"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+def test_speed_graph_uses_imperial_units(mock_app):
+    hour = object()
+    graph = SimpleNamespace()
+    view = SimpleNamespace(
+        ids=SimpleNamespace(speed_graph=graph),
+        time_unit="Day",
+        hourly={hour: (30, 1)},
+        get_hour_buckets=lambda: [("Now", hour)],
+        plot=SimpleNamespace(points=[]),
+        point_plot=SimpleNamespace(points=[]),
+    )
+
+    SpeedGraphView.refresh_graph(view)
+
+    assert view.points == [(0, 18.64113576712002)]
+    assert graph.ylabel == "Speed (mph)"
+    assert graph.ymax == 80
+
+
+def test_each_powertrain_category_has_an_overview():
+    assert {
+        "engine",
+        "emissions",
+        "transmission",
+        "drivetrain",
+    }.issubset(DiagnosticsOverviewScreen.diagnostic_readings)
+    assert all(DiagnosticsOverviewScreen.diagnostic_readings.values())
+
+
+@patch("main.api.request_instant", return_value=None)
+def test_unimplemented_chassis_readings_do_not_break_diagnostics_refresh(mock_request):
+    expected_placeholders = {
+        "brakes": "Brake pressure: unavailable",
+        "steering": "Steering angle: unavailable",
+    }
+
+    for diagnostic_group, placeholder in expected_placeholders.items():
+        screen = DiagnosticsOverviewScreen(diagnostic_group=diagnostic_group)
+
+        screen.refresh_diagnostics()
+
+        assert placeholder in screen.diagnostics_text
+
+
+def test_diagnostics_pages_reuse_code_view_sidebar_behavior():
+    assert issubclass(DiagnosticsOverviewScreen, CodeView)
+    assert DiagnosticsOverviewScreen.on_pre_enter is CodeView.on_pre_enter
+
+
+def test_diagnostics_page_collapses_sidebar_on_enter():
+    screen = DiagnosticsOverviewScreen()
+    screen.ids.update({
+        "sidebar": SimpleNamespace(width=180),
+        "settingsButton": SimpleNamespace(opacity=1, disabled=False),
+        "brightnessSlider": SimpleNamespace(opacity=1, disabled=False),
+        "brightnessSliderLabel": SimpleNamespace(opacity=1, disabled=False),
+    })
+
+    screen.on_pre_enter()
+
+    assert screen.ids.sidebar.width == 72
+    for widget_id in ("settingsButton", "brightnessSlider", "brightnessSliderLabel"):
+        widget = screen.ids[widget_id]
+        assert widget.opacity == 0
+        assert widget.disabled
+
+
+@patch("main.Clock.schedule_interval")
+@patch("main.Clock.schedule_once")
+@patch.object(DiagnosticsOverviewScreen, "refresh_diagnostics")
+@patch.object(DiagnosticsOverviewScreen, "refresh_trouble_codes")
+def test_diagnostics_reads_wait_until_transition_finishes(
+    mock_refresh_codes,
+    mock_refresh_diagnostics,
+    mock_schedule_once,
+    mock_schedule_interval,
+):
+    screen = DiagnosticsOverviewScreen(name="BrakeDiagnostics")
+    screen.manager = SimpleNamespace(
+        transition=SimpleNamespace(duration=0.4),
+        current=screen.name,
+    )
+
+    screen.on_enter()
+
+    mock_schedule_once.assert_called_once()
+    callback, delay = mock_schedule_once.call_args.args
+    assert delay == 0.45
+    mock_refresh_codes.assert_not_called()
+    mock_refresh_diagnostics.assert_not_called()
+
+    callback(0)
+
+    mock_refresh_codes.assert_called_once()
+    mock_refresh_diagnostics.assert_called_once_with()
+    mock_schedule_interval.assert_called_once_with(
+        screen.refresh_diagnostics, 1
+    )
+
+
+@patch("main.api.request_instant")
+def test_transmission_widget_displays_rpm_to_speed_ratio(mock_request):
+    mock_request.side_effect = [
+        Q_(1500, "rpm"),
+        Q_(30, "kilometer / hour"),
+    ]
+    widget = TransmissionWidget()
+
+    widget.refresh_data()
+
+    assert widget.transmission == "RPM-to-speed ratio:\n 50.0 rpm/(km/h)"
+
+
+@patch("main.App.get_running_app", return_value=SimpleNamespace(preferred_units="Imperial"))
+@patch("main.api.request_instant")
+def test_transmission_widget_uses_imperial_speed_in_ratio(mock_request, mock_app):
+    mock_request.side_effect = [
+        Q_(1500, "rpm"),
+        Q_(30, "kilometer / hour"),
+    ]
+    widget = TransmissionWidget()
+
+    widget.refresh_data()
+
+    assert widget.transmission == "RPM-to-speed ratio:\n 80.5 rpm/(mph)"
+
+
+@patch("main.api.request_instant")
+def test_transmission_widget_shows_stopped_when_speed_is_zero(mock_request):
+    mock_request.side_effect = [Q_(800, "rpm"), Q_(0, "kilometer / hour")]
+    widget = TransmissionWidget()
+
+    widget.refresh_data()
+
+    assert widget.transmission == "RPM-to-speed ratio: — (stopped)"
+
+
+@patch("main.api.request_instant", side_effect=[None, Q_(30, "kilometer / hour")])
+def test_transmission_widget_reports_unavailable_reading(mock_request):
+    widget = TransmissionWidget()
+
+    widget.refresh_data()
+
+    assert widget.transmission == "RPM-to-speed ratio unavailable"

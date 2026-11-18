@@ -61,7 +61,7 @@ KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 ICON_DIR = os.path.join(KV_DIR, "images")
 Q_ = metric.Quantity
 
-IMPERIAL_UNITS = {
+US_UNITS = {
     "degree_Celsius": ("degree_Fahrenheit", "°F"),
     "kilometer / hour": ("mile / hour", "mph"),
     "gram / second": ("pound / minute", "lb/min"),
@@ -78,8 +78,8 @@ emu_port = defaults.DEBUG_PORT
 
 def get_display_unit(unit, unit_label):
     app = App.get_running_app()
-    if app is not None and app.preferred_units == "Imperial":
-        return IMPERIAL_UNITS.get(unit, (unit, unit_label))
+    if app is not None and app.preferred_units == "US Customary":
+        return US_UNITS.get(unit, (unit, unit_label))
     return unit, unit_label
 
 

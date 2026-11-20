@@ -3,3 +3,7 @@
 __pycache__
 .pytest_cache
 elm.log
+elm.log*
+.coverage
+htmlcov/
+*.db

@@ -69,6 +69,11 @@ US_UNITS = {
     "meter / second ** 2": ("foot / second ** 2", "ft/s²"),
 }
 
+DB_UPDATE_FREQUENCY = Q_(5, 'sec')
+DB_UPDATE_DATA_TYPES = [
+    DataTypes.Speed,
+    DataTypes.FuelLevel,
+]
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
@@ -219,12 +224,6 @@ class CodeView(WidgetPage):
 
     def turn_off(self):
         pass
-
-DB_UPDATE_FREQUENCY = Q_(5, 'sec')
-DB_UPDATE_DATA_TYPES = [
-    DataTypes.Speed,
-    DataTypes.FuelLevel,
-]
 
 def update_db(dt=0):
     for type in DB_UPDATE_DATA_TYPES:

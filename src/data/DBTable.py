@@ -5,6 +5,7 @@ from enum import Enum
 
 class DBTable(Enum):
     SPEED = 'speed'
+    DISTANCE = 'distance'
     RPM = 'rpm'
     ENGINE_LOAD = 'engine_load'
     COOLANT_TEMP = 'coolant_temp'

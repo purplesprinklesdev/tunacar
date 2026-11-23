@@ -4,9 +4,12 @@ from typing import Callable
 from src import defaults
 from src.bc import alert_poller, bc
 from src.data.Alert import Alert, AlertType
-from src.data.DataTypes import Alertable, DBWriteable, OBDQueryable
+from src.data.DataTypes import Alertable, DBWriteable, OBDQueryable, QueryableAndWriteable
+from src.data import DataTypes
 from src.data.DTCCommand import DTCCommand
 
+from src.data.UnitSystem import metric
+Q_ = metric.Quantity
 
 def request_instant(data: OBDQueryable):
     """Request the instantaneous value of this data point from the repository
@@ -107,3 +110,34 @@ def db_close():
     False if the close failed or if the connection was already closed
     """
     return bc.db_close()
+
+def db_create_from_obd(type: QueryableAndWriteable):
+    """Attempt to write to the database table the latest reported value for the given type
+    ## Returns
+    True if the new record was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.db_create_from_obd(type)
+
+def db_create(type: DBWriteable):
+    """Attempt to write to the database table the value associated with the given type
+    ## Returns
+    True if the new record was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.db_create(type)
+
+def db_read_instant(type: DBWriteable):
+    """Attempt read the most recent value of the given type
+    ## Returns
+    The most recent value of the given type as a Quantity, or None if the read failed
+    """
+    return bc.db_read_instant(type)
+
+def update_distance(speed_instant: DataTypes.Speed, time_interval: Q_):
+    """Attempt to update the distance table using numerical differentiation
+    ## Returns
+    True if the new distance value was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.update_distance(speed_instant, time_interval)

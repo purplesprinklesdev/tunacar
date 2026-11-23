@@ -33,6 +33,7 @@ from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
+from src.data import DataTypes
 from src.data.DataTypes import (
     MAF,
     O2B1S2,
@@ -218,6 +219,25 @@ class CodeView(WidgetPage):
 
     def turn_off(self):
         pass
+
+DB_UPDATE_FREQUENCY = Q_(5, 'sec')
+DB_UPDATE_DATA_TYPES = [
+    DataTypes.Speed,
+    DataTypes.FuelLevel,
+]
+
+def update_db(dt=0):
+    for type in DB_UPDATE_DATA_TYPES:
+        api.db_create_from_obd(type())
+
+def update_distance(dt=0):
+    speed = Speed()
+    if (t := api.db_read_instant(speed)) is not None:
+        speed.quantity = t
+    else:
+        speed.quantity = Q_(0, 'kilometer / hour')
+
+    api.update_distance(speed, DB_UPDATE_FREQUENCY)
 
 class LiveWidgetCodeView(CodeView):
     def on_enter(self, *args):
@@ -970,10 +990,11 @@ class FuelGraphView(CodeView):
         self.point_plot.points = points
 
     def read_fuel_rate(self):
-        self.fuel.quantity = api.request_instant(self.fuel)
-        if self.fuel.quantity is None:
+        if (t := api.db_read_instant(self.fuel)) is not None:
+            self.fuel.quantity = t
+            return self.fuel.quantity.magnitude
+        else:
             return None
-        return self.fuel.quantity.magnitude
 
 class SpeedGraphView(CodeView):
     time_unit = "Day"
@@ -1097,10 +1118,11 @@ class SpeedGraphView(CodeView):
         self.point_plot.points = points
 
     def read_speed_rate(self):
-        self.speed.quantity = api.request_instant(self.speed)
-        if self.speed.quantity is None:
+        if (t := api.db_read_instant(self.speed)) is not None:
+            self.speed.quantity = t
+            return self.speed.quantity.magnitude
+        else:
             return None
-        return self.speed.quantity.magnitude
 
 class CCodeView(LiveWidgetCodeView):
     widget_types = {
@@ -1283,6 +1305,8 @@ class TunaCar(App):
     def on_stop(self):
         api.bt_close()
         api.db_close()
+        self._db_update_event.cancel()
+        self._dist_update_event.cancel()
 
     def on_start(self):
         # grabs all ids from settings for each tab
@@ -1317,6 +1341,13 @@ class TunaCar(App):
                 "Connectivity",
             ),
         }
+
+        self._db_update_event = Clock.schedule_interval(
+            update_db, DB_UPDATE_FREQUENCY.magnitude
+        )
+        self._dist_update_event = Clock.schedule_interval(
+            update_distance, DB_UPDATE_FREQUENCY.magnitude
+        )
 
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:

@@ -16,6 +16,7 @@ class OBDQueryable(Protocol):
 class DBWriteable(Protocol):
     table: DBTable
     quantity: Quantity
+    unit: str | None
 
 class QueryableAndWriteable(Protocol):
     command: OBDCommand
@@ -33,30 +34,40 @@ class Speed:
     command = obd.commands.SPEED
     table = DBTable.SPEED
     quantity: Quantity
+    unit = 'kilometer / hour'
+
+class Distance:
+    table = DBTable.DISTANCE
+    quantity: Quantity
+    unit = 'kilometer'
 
 class RPM:
     command = obd.commands.RPM
     table = DBTable.RPM
     quantity: Quantity
     safe_range = (metric.Quantity(0, "rpm"), metric.Quantity(6000, "rpm"))
+    unit = 'rpm'
 
 class EngineLoad:
     command = obd.commands.ENGINE_LOAD
     table = DBTable.ENGINE_LOAD
     quantity: Quantity
     safe_range = (metric.Quantity(0, "percent"), metric.Quantity(100, "percent"))
+    unit = 'percent'
 
 class CoolantTemp:
     command = obd.commands.COOLANT_TEMP
     table = DBTable.COOLANT_TEMP
     quantity: Quantity
     safe_range = (metric.Quantity(0, "degC"), metric.Quantity(100, "degC"))
+    unit = 'degC'
 
 # --- Adapter ---
 class ElmVoltage:
     command = obd.commands.ELM_VOLTAGE
     table = DBTable.ELM_VOLTAGE
     quantity: Quantity
+    unit = 'volt'
 
 # --- Mode 01: Fuel trims ---
 class ShortFuelTrim1:
@@ -233,6 +244,7 @@ class FuelLevel:
     table = DBTable.FUEL_LEVEL
     quantity: Quantity
     safe_range = (metric.Quantity(10, "percent"), metric.Quantity(100, "percent"))
+    unit = 'percent'
 
 class WarmupsSinceDTCClear:
     command = obd.commands.WARMUPS_SINCE_DTC_CLEAR

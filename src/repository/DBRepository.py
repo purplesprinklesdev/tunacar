@@ -1,13 +1,14 @@
 import sqlite3
 import threading
 
-from pint import Quantity
-
-from src.data.DBTable import DBTable
 from src.data.DataTypes import DBWriteable
+from src.data.DBTable import DBTable
+from src.data.UnitSystem import metric
 
 _con = None
 _con_lock = threading.RLock()
+
+Q_ = metric.Quantity
 
 def db_create(record: DBWriteable) -> bool:
     with _con_lock:
@@ -89,4 +90,4 @@ def db_close():
 def _row_to_quantity(row: tuple):
     if not row or row[0] is None:
         return None
-    return Quantity(row[0])
+    return Q_(row[0])

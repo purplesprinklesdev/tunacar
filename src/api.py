@@ -127,8 +127,8 @@ def db_create(type: DBWriteable):
     """
     return bc.db_create(type)
 
-def db_read_instant(type: DBWriteable):
-    """Attempt read the most recent value of the given type
+def db_request_instant(type: DBWriteable):
+    """Request the most recent value in the given type's table
     ## Returns
     The most recent value of the given type as a Quantity, or None if the read failed
     """

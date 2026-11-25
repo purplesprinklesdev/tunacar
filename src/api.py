@@ -1,10 +1,15 @@
 import pint
+from typing import Callable
 
 from src import defaults
-from src.bc import bc, poller
-from src.data.DataTypes import DBWriteable, OBDQueryable
+from src.bc import alert_poller, bc
+from src.data.Alert import Alert, AlertType
+from src.data.DataTypes import Alertable, DBWriteable, OBDQueryable, QueryableAndWriteable
+from src.data import DataTypes
 from src.data.DTCCommand import DTCCommand
 
+from src.data.UnitSystem import metric
+Q_ = metric.Quantity
 
 def request_instant(data: OBDQueryable):
     """Request the instantaneous value of this data point from the repository
@@ -15,16 +20,21 @@ def request_instant(data: OBDQueryable):
     """
     return bc.request_instant(data)
 
-def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: int):
+def request_safe_range(data: Alertable) -> tuple[pint.Quantity, pint.Quantity]:
+    """Get the configured safe range for this alertable data point."""
+    return data.safe_range
+
+def request_historical(data: DBWriteable, timescale: pint.Quantity, resolution: int, frequency=defaults.POLLING_FREQUENCY):
     """Request historical data points of the provided type from the repository
     ## Parameters
      - data: The data type to request
      - timescale: Relative to current time, how far back the oldest data point should be
      - resolution: Number of data points to request
+     - frequency: Optionally, the distance between each measurement
     ## Returns
     A list of pint Quantities, containing in order the data points requested
     """
-    return bc.request_historical(data, timescale, resolution)
+    return bc.request_historical(data, timescale, resolution, frequency)
 
 def get_dtc():
     """Request all thrown DTCs
@@ -36,38 +46,19 @@ def get_dtc():
 
 def clear_dtc():
     """Request to clear all DTCs
-    ## Returns
-    True if the clear was successful, False if not
     """
-    return bc.query_dtc(DTCCommand.CLEAR_DTC)
+    bc.query_dtc(DTCCommand.CLEAR_DTC)
 
-# TODO: Implement
-#def get_alerts():
-#    return 0
+def start_polling_alerts(callback: Callable[[Alert], None], frequency: float = defaults.POLLING_FREQUENCY):
+    """Start checking alertable data types and call back for out-of-range values.
 
-def start_polling(type: OBDQueryable, frequency: float = defaults.POLLING_FREQUENCY,
-                  write_data: bool = True, callback = None):
-    """Start the polling service for type
-    ## Parameters
-     - type: The type of polling service to start
-     - frequency: How long to wait between polls
-     - write_data: True if the poller should write to the DB, this must be
-                   set to False if type does not implement DBWriteable
-     - callback: A callback function to run each time the poll runs
-    ## Returns
-    True if the service started, False if not
-    Returns False if this poll has already started
+    The callback receives an Alert instance for each out-of-range reading.
     """
-    return poller.start_polling(type, frequency, write_data, callback)
+    return alert_poller.start_polling_alerts(callback, frequency)
 
-def stop_polling(type: OBDQueryable):
-    """Start the polling service for type
-    ## Parameters
-     - type: The type of polling service to stop
-    ## Returns
-    True if the service stopped, False if it didn't exist
-    """
-    return poller.stop_polling(type)
+def stop_polling_alerts():
+    """Stop the alert polling service."""
+    return alert_poller.stop_polling_alerts()
 
 def bt_connection_status():
     """Get the connection status of the OBD-II Bluetooth Transmitter
@@ -76,15 +67,16 @@ def bt_connection_status():
     """
     return bc.bt_connection_status()
 
-def bt_open(debug: bool = defaults.DEBUG_MODE):
+def bt_open(debug: bool = defaults.DEBUG_MODE, port: int = defaults.DEBUG_PORT):
     """Attempt to connect to the OBD-II Bluetooth Transmitter
     ## Parameters
      - debug: If True, connect to emulator via TCP. If False, connect to car via bluetooth
+     - port: TCP port to use if debug is True
     ## Returns
     True if the bluetooth connection was sucessfully established,
     False if the connection failed or if the connection was already open
     """
-    return bc.bt_open(debug)
+    return bc.bt_open(debug, port)
 
 def bt_close():
     """Attempt to close the connection to the OBD-II Bluetooth Transmitter
@@ -118,3 +110,34 @@ def db_close():
     False if the close failed or if the connection was already closed
     """
     return bc.db_close()
+
+def db_create_from_obd(type: QueryableAndWriteable):
+    """Attempt to write to the database table the latest reported value for the given type
+    ## Returns
+    True if the new record was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.db_create_from_obd(type)
+
+def db_create(type: DBWriteable):
+    """Attempt to write to the database table the value associated with the given type
+    ## Returns
+    True if the new record was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.db_create(type)
+
+def db_request_instant(type: DBWriteable):
+    """Request the most recent value in the given type's table
+    ## Returns
+    The most recent value of the given type as a Quantity, or None if the read failed
+    """
+    return bc.db_read_instant(type)
+
+def update_distance(speed_instant: DataTypes.Speed, time_interval: Q_):
+    """Attempt to update the distance table using numerical differentiation
+    ## Returns
+    True if the new distance value was added successfully
+    False if the write failed or the database connection was not open
+    """
+    return bc.update_distance(speed_instant, time_interval)

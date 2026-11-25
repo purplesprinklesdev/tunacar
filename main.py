@@ -8,38 +8,45 @@ Config.set('graphics', 'resizable', '0')
 Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
 # from turtle import width
-from kivy.app import App
-from kivy.uix.widget import Widget
-from kivy.uix.screenmanager import Screen, ScreenManager
-from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
-from kivy.lang import Builder
-from kivy.uix.gridlayout import GridLayout
-from kivy.uix.modalview import ModalView
-from kivy.core.window import Window
-from kivy.metrics import dp
-from kivy.uix.spinner import Spinner
-from kivy.properties import NumericProperty, ObjectProperty, StringProperty, ListProperty
-from kivy.clock import Clock
-from kivy_garden.graph import Graph, LinePlot, ScatterPlot
-from datetime import date, timedelta, datetime
-
 # connecting to backend!
 import os
+from datetime import date, datetime, timedelta
+
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.core.window import Window
+from kivy.lang import Builder
+from kivy.metrics import dp
+from kivy.properties import (
+    ListProperty,
+    NumericProperty,
+    ObjectProperty,
+    StringProperty,
+)
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.modalview import ModalView
+from kivy.uix.screenmanager import Screen, ScreenManager
+from kivy.uix.spinner import Spinner
+from kivy.uix.widget import Widget
+from kivy_garden.graph import Graph, LinePlot, ScatterPlot
+
 from src import api, defaults
+from src.data import DataTypes
 from src.data.DataTypes import (
+    MAF,
+    O2B1S2,
+    RPM,
     CatalystTempB1S1,
     CommandedEGR,
-    CoolantTemp,
     ControlModuleVoltage,
+    CoolantTemp,
     EGRError,
     EngineLoad,
     EvaporativePurge,
     FuelLevel,
     LongFuelTrim1,
-    MAF,
-    O2B1S2,
-    RPM,
     RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
@@ -49,29 +56,36 @@ from src.data.DataTypes import (
     TimingAdvance,
 )
 from src.data.UnitSystem import metric
+
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 ICON_DIR = os.path.join(KV_DIR, "images")
 Q_ = metric.Quantity
 
-IMPERIAL_UNITS = {
+US_UNITS = {
     "degree_Celsius": ("degree_Fahrenheit", "°F"),
     "kilometer / hour": ("mile / hour", "mph"),
     "gram / second": ("pound / minute", "lb/min"),
     "meter / second ** 2": ("foot / second ** 2", "ft/s²"),
 }
 
+DB_UPDATE_FREQUENCY = Q_(5, 'sec')
+DB_UPDATE_DATA_TYPES = [
+    DataTypes.Speed,
+    DataTypes.FuelLevel,
+]
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
 
 emulator = None
 debug = defaults.DEBUG_MODE
+emu_port = defaults.DEBUG_PORT
 
 
 def get_display_unit(unit, unit_label):
     app = App.get_running_app()
-    if app is not None and app.preferred_units == "Imperial":
-        return IMPERIAL_UNITS.get(unit, (unit, unit_label))
+    if app is not None and app.preferred_units == "US Customary":
+        return US_UNITS.get(unit, (unit, unit_label))
     return unit, unit_label
 
 
@@ -210,6 +224,19 @@ class CodeView(WidgetPage):
 
     def turn_off(self):
         pass
+
+def update_db(dt=0):
+    for type in DB_UPDATE_DATA_TYPES:
+        api.db_create_from_obd(type())
+
+def update_distance(dt=0):
+    speed = Speed()
+    if (t := api.db_read_instant(speed)) is not None:
+        speed.quantity = t
+    else:
+        speed.quantity = Q_(0, 'kilometer / hour')
+
+    api.update_distance(speed, DB_UPDATE_FREQUENCY)
 
 class LiveWidgetCodeView(CodeView):
     def on_enter(self, *args):
@@ -361,7 +388,7 @@ class SteeringAndSuspensionWidget(BoxLayout):
         if categories is None:
             self.steeringStat = "Steering/suspension status: unavailable"
             return
-    
+
         for category, codes in categories.items():
             self.steeringStat = "Systems Malfunctioning" if codes else "Systems OK"
 
@@ -759,7 +786,7 @@ class DiagnosticsOverviewScreen(CodeView):
             lines.append(f"{category}: {status}")
             lines.extend(f"  {code}: {message}" for code, message in codes)
         self.trouble_codes_text = "\n".join(lines)
-    
+
     @staticmethod
     def classify_network_fault_dtcs(trouble_codes):
         if trouble_codes is None:
@@ -860,7 +887,6 @@ class FuelGraphView(CodeView):
         self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
         self.ids.fuel_graph.add_plot(self.point_plot)
         self.fuel = FuelLevel()
-        api.start_polling(self.fuel, 30)
 
     def on_enter(self, *args):
         self.load_history()
@@ -963,10 +989,11 @@ class FuelGraphView(CodeView):
         self.point_plot.points = points
 
     def read_fuel_rate(self):
-        self.fuel.quantity = api.request_instant(self.fuel)
-        if self.fuel.quantity is None:
+        if (t := api.db_read_instant(self.fuel)) is not None:
+            self.fuel.quantity = t
+            return self.fuel.quantity.magnitude
+        else:
             return None
-        return self.fuel.quantity.magnitude
 
 class SpeedGraphView(CodeView):
     time_unit = "Day"
@@ -981,7 +1008,6 @@ class SpeedGraphView(CodeView):
         self.point_plot = ScatterPlot(color=[0.47, 0.69, 0.83, 1], point_size=5)
         self.ids.speed_graph.add_plot(self.point_plot)
         self.speed = Speed()
-        api.start_polling(self.speed)
 
     def on_enter(self, *args):
         self.load_history()
@@ -1091,10 +1117,11 @@ class SpeedGraphView(CodeView):
         self.point_plot.points = points
 
     def read_speed_rate(self):
-        self.speed.quantity = api.request_instant(self.speed)
-        if self.speed.quantity is None:
+        if (t := api.db_read_instant(self.speed)) is not None:
+            self.speed.quantity = t
+            return self.speed.quantity.magnitude
+        else:
             return None
-        return self.speed.quantity.magnitude
 
 class CCodeView(LiveWidgetCodeView):
     widget_types = {
@@ -1187,7 +1214,7 @@ class TunaCar(App):
     def build(self):
         if not api.db_open(DB_PATH):
             print("WARNING: could not open database at", DB_PATH)
-        if not api.bt_open(debug):
+        if not api.bt_open(debug, emu_port):
             print("WARNING: OBD connection already open or failed")
 
         Builder.load_file(os.path.join(KV_DIR, "home.kv"))
@@ -1275,10 +1302,10 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
-        api.stop_polling(FuelLevel())
-        api.stop_polling(Speed())
         api.bt_close()
         api.db_close()
+        self._db_update_event.cancel()
+        self._dist_update_event.cancel()
 
     def on_start(self):
         # grabs all ids from settings for each tab
@@ -1314,6 +1341,13 @@ class TunaCar(App):
             ),
         }
 
+        self._db_update_event = Clock.schedule_interval(
+            update_db, DB_UPDATE_FREQUENCY.magnitude
+        )
+        self._dist_update_event = Clock.schedule_interval(
+            update_distance, DB_UPDATE_FREQUENCY.magnitude
+        )
+
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:
                 panel.add_setting(widget_name)
@@ -1333,8 +1367,11 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1].lower() == 'debug':
         print('ENTERING DEBUG MODE')
         debug = True
-        emulator = launch_emulator()
-        time.sleep(1) # give the emulator time to initialize
+        if len(sys.argv) > 2 and sys.argv[2].isnumeric():
+            emu_port = int(sys.argv[2])
+        else:
+            emulator = launch_emulator()
+            time.sleep(1) # give the emulator time to initialize
     try:
         TunaCar().run()
     finally:

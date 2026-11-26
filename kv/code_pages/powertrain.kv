@@ -140,7 +140,7 @@
 
 <FuelWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     id: fuel_widget
     orientation: "vertical"
     canvas.after:
@@ -149,12 +149,13 @@
         Line:
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        font_size: "24sp"
-        text: root.fuel_level
+    DialGaugeWidget:
+        id: fuel_gauge
+        title: "Fuel level"
+        unit: "%"
+        max_value: 100
+        size_hint_y: None
+        height: dp(200)
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -187,7 +188,7 @@
 
 <EnginePerformanceWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     orientation: "vertical"
     canvas.after:
         Color:
@@ -195,12 +196,13 @@
         Line:
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        font_size: "24sp"
-        text: root.engine_performance
+    DialGaugeWidget:
+        id: rpm_gauge
+        title: "Engine speed"
+        unit: "rpm"
+        max_value: 6000
+        size_hint_y: None
+        height: dp(200)
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -233,7 +235,7 @@
 
 <EmissionsWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     orientation: "vertical"
     canvas.after:
         Color:
@@ -279,7 +281,7 @@
 
 <TransmissionWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     orientation: "vertical"
     canvas.after:
         Color:
@@ -287,12 +289,27 @@
         Line:
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        font_size: "24sp"
-        text: root.transmission
+    GridLayout:
+        cols: 2
+        size_hint_y: None
+        height: dp(170)
+        spacing: dp(4)
+
+        DialGaugeWidget:
+            id: rpm_gauge
+            title: "Engine speed"
+            unit: "rpm"
+            max_value: 6000
+            size_hint_y: None
+            height: dp(160)
+
+        DialGaugeWidget:
+            id: speed_gauge
+            title: "Speed"
+            unit: "km/h"
+            max_value: 240
+            size_hint_y: None
+            height: dp(160)
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -326,7 +343,7 @@
 
 <DriveTrainWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     orientation: "vertical"
     canvas.after:
         Color:
@@ -372,7 +389,7 @@
 
 <SpeedWidget>:
     size_hint_y: None
-    height: dp(180)
+    height: dp(240)
     id: speed_widget
     orientation: "vertical"
     canvas.after:
@@ -381,12 +398,13 @@
         Line:
             rectangle: self.x, self.y, self.width, self.height
             width: dp(1)
-    Label:
-        size_hint_y: 0.7
-        height: dp(140)
-        color: 0, 0, 0, 1
-        font_size: "24sp"
-        text: root.speed
+    DialGaugeWidget:
+        id: speed_gauge
+        title: "Speed"
+        unit: "km/h"
+        max_value: 240
+        size_hint_y: None
+        height: dp(200)
     BoxLayout:
         size_hint_y: None
         height: dp(40)
@@ -567,12 +585,114 @@
             ScrollView:
                 do_scroll_x: False
 
-                Label:
-                    text: root.diagnostics_text + "\n\n" + root.trouble_codes_text
-                    color: 0, 0, 0, 1
+                BoxLayout:
+                    orientation: "vertical"
                     size_hint_y: None
-                    height: self.texture_size[1] + dp(24)
-                    text_size: self.width, None
-                    halign: "left"
-                    valign: "top"
-                    font_size: "18sp"
+                    height: self.minimum_height
+
+                    Label:
+                        text: root.diagnostics_text
+                        color: 0, 0, 0, 1
+                        size_hint_y: None
+                        height: self.texture_size[1] + dp(24)
+                        text_size: self.width, None
+                        halign: "left"
+                        valign: "top"
+                        font_size: "18sp"
+
+                    GridLayout:
+                        id: diagnostic_gauges
+                        cols: 2
+                        spacing: dp(8)
+                        size_hint_y: None
+                        height: self.minimum_height
+
+                    ThermometerWidget:
+                        id: thermometer
+                        opacity: 0
+                        size_hint_y: None
+                        height: dp(160) if self.opacity > 0 else 0
+
+                    Label:
+                        text: root.trouble_codes_text
+                        color: 0, 0, 0, 1
+                        size_hint_y: None
+                        height: self.texture_size[1] + dp(24)
+                        text_size: self.width, None
+                        halign: "left"
+                        valign: "top"
+                        font_size: "18sp"
+
+<ThermometerWidget>:
+    orientation: "horizontal"
+    size_hint_y: None
+    height: dp(160)
+    spacing: dp(8)
+
+    Widget:
+        size_hint_x: None
+        width: dp(52)
+
+        canvas:
+            # Outer glass and bulb
+            Color:
+                rgba: 0.35, 0.35, 0.35, 1
+            RoundedRectangle:
+                pos: self.center_x - dp(9), self.y + dp(25)
+                size: dp(18), self.height - dp(40)
+                radius: [dp(9)]
+            Ellipse:
+                pos: self.center_x - dp(13), self.y + dp(3)
+                size: dp(26), dp(26)
+
+            Color:
+                rgba: 0.92, 0.92, 0.92, 1
+            RoundedRectangle:
+                pos: self.center_x - dp(5), self.y + dp(29)
+                size: dp(10), self.height - dp(48)
+                radius: [dp(5)]
+
+            Color:
+                rgba: root.liquid_color
+            Rectangle:
+                pos: self.center_x - dp(4), self.y + dp(29)
+                size: dp(8), (self.height - dp(48)) * root.fill_fraction
+            Ellipse:
+                pos: self.center_x - dp(9), self.y + dp(7)
+                size: dp(18), dp(18)
+
+    Label:
+        text: root.temperature_text
+        color: 0, 0, 0, 1
+
+<DialGaugeWidget>:
+    orientation: "vertical"
+    size_hint_y: None
+    height: dp(220)
+    width: dp(220)
+
+    Label:
+        text: root.title
+        color: 0, 0, 0, 1
+        bold: True
+        size_hint_y: None
+        height: dp(26)
+
+    Widget:
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(24)
+
+        Label:
+            text: f"{root.min_value:g}"
+            color: 0, 0, 0, 1
+
+        Label:
+            text: root.value_text
+            color: 0, 0, 0, 1
+            bold: True
+
+        Label:
+            text: f"{root.max_value:g}"
+            color: 0, 0, 0, 1

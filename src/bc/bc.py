@@ -62,7 +62,7 @@ def db_create_from_obd(type: QueryableAndWriteable):
 
 def db_read_instant(type: DBWriteable):
     q = DBRepository.db_read_instant(type)
-    if type.unit is None:
+    if q is None or type.unit is None:
         return q
     else:
         return Q_(q.magnitude, type.unit)

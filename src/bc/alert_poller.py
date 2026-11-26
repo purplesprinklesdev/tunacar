@@ -6,19 +6,32 @@ from threading import Lock
 from src import defaults
 from src.bc import bc
 from src.data.Alert import Alert, AlertType
-from src.data.DataTypes import ALERTABLE_DATA_TYPES
+from src.data.DataTypes import ALERTABLE_DATA_TYPES, Alertable
 from src.data.UnitSystem import metric
 
 
 class AlertPoller:
-    def __init__(self, callback, frequency):
+    def __init__(self, frequency):
         if not frequency > 0:
             raise ValueError("frequency must be greater than zero")
-        self.callback = callback
         self.frequency = frequency
         self._scheduler = sched.scheduler(time.time, time.sleep)
         self._event = None
         self.last_poll_timestamp = None
+        self._alerts: dict[type[Alertable], Alert] = {}
+        self._alerts_lock = Lock()
+
+    def _set_alert(self, data_type: type[Alertable], alert: Alert | None):
+        with self._alerts_lock:
+            if alert is None:
+                # Remove alert from list if you set to None
+                self._alerts.pop(data_type, None)
+            else:
+                self._alerts[data_type] = alert
+
+    def get_alerts(self) -> list[Alert]:
+        with self._alerts_lock:
+            return list(self._alerts.values())
 
     def is_running(self):
         return self._event is not None
@@ -46,9 +59,11 @@ class AlertPoller:
             elif value > safe_max:
                 alert_type = AlertType.HIGH
             else:
+                self._set_alert(data_type, None)
                 continue
 
-            self.callback(
+            self._set_alert(
+                data_type,
                 Alert(
                     data_type=data_type,
                     alert_type=alert_type,
@@ -67,28 +82,35 @@ class AlertPoller:
 _alert_poller = None
 _alert_poller_lock = Lock()
 
-def start_polling_alerts(callback, frequency=defaults.POLLING_FREQUENCY):
+
+def get_alerts() -> list[Alert]:
+    """Return a snapshot of the alerts currently tracked by the poller."""
+    with _alert_poller_lock:
+        if _alert_poller is None:
+            return []
+        return _alert_poller.get_alerts()
+
+
+def start_polling_alerts(frequency: float = defaults.POLLING_FREQUENCY):
     """Start checking all registered alertable data types at a fixed interval."""
     global _alert_poller
-    if not callable(callback):
-        raise TypeError("callback must be callable")
-
     with _alert_poller_lock:
-        if _alert_poller is not None and _alert_poller.is_running:
+        if _alert_poller is not None and _alert_poller.is_running():
             return False
-        _alert_poller = AlertPoller(callback, frequency)
+        if not frequency > 0:
+            raise ValueError("frequency must be greater than zero")
+        if _alert_poller is None:
+            _alert_poller = AlertPoller(frequency)
+        else:
+            _alert_poller.frequency = frequency
         _alert_poller.start()
     return True
 
 
 def stop_polling_alerts():
     """Stop the alert polling service if it is running."""
-    global _alert_poller
     with _alert_poller_lock:
         if _alert_poller is None or not _alert_poller.is_running():
-            _alert_poller = None
             return False
-        poller = _alert_poller
-        _alert_poller = None
-    poller.stop()
+        _alert_poller.stop()
     return True

@@ -268,18 +268,40 @@ def update_distance(dt=0):
         speed.quantity = Q_(0, 'kilometer / hour')
 
     api.update_distance(speed, DB_UPDATE_FREQUENCY)
+    check_maintainables()
 
 def check_maintainables():
-    dist = api.db_request_instant(Distance())
+    current_dist = api.db_request_instant(Distance())
+    if current_dist is None:
+        return
 
-    # TODO:
-        # get current dist value
-        # for each maintainable thing:
-            #  get saved dist value from db
-            #  if > threshold, notify
-    # TODO: (punch current distance and time)
-    # use api call to update the database record
+    app = App.get_running_app()
+    maintenance_items = app.state.maintenance_store.items()
+    for part, ts in maintenance_items:
+        part_type = next(filter(lambda x: x.name == part, PARTS_LIST), None)
+        if part_type is None:
+            continue
 
+        epsilon = defaults.POLLING_FREQUENCY
+        ts_from = ts.timestamp() - epsilon
+        ts_to = ts.timestamp() + epsilon
+
+        recorded_dist = api.request_historical_abs(Distance(), ts_from, ts_to)
+
+        if recorded_dist is None:
+            recorded_dist = Q_(0, 'kilometer')
+        else:
+            recorded_dist = Q_(recorded_dist.magnitude, 'kilometer')
+
+        dist_diff = current_dist - recorded_dist
+        if dist_diff > part_type.dist_threshold:
+            maintenance_alert(part_type)
+
+def maintenance_alert(part_type):
+    # TODO: replace print with notification
+    # TODO: this is called every DB_UPDATE_FREQUENCY,
+    # so check that there isn't already an active alert.
+    print(f"Do maintenance: {part_type}")
 
 TS_FORMAT = "%Y-%m-%d %H:%M"
 

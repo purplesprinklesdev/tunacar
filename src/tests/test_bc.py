@@ -3,9 +3,15 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from src.bc import bc
+from src.data.DataTypes import Distance
 from src.data.UnitSystem import metric
 
 Q_ = metric.Quantity
+
+
+def test_db_read_instant_returns_none_when_repository_has_no_value():
+    with patch("src.bc.bc.DBRepository.db_read_instant", return_value=None):
+        assert bc.db_read_instant(Distance()) is None
 
 
 @pytest.fixture

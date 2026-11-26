@@ -2,19 +2,21 @@
 import sys
 import time
 import subprocess
-import random # remove when we get actual data
 from kivy.config import Config
 Config.set('graphics', 'resizable', '0')
 Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
 # from turtle import width
 # connecting to backend!
+import json
 import os
+import tempfile
 from datetime import date, datetime, timedelta
 
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
+from kivy.event import EventDispatcher
 from kivy.lang import Builder
 from kivy.metrics import dp
 from kivy.properties import (
@@ -42,6 +44,7 @@ from src.data.DataTypes import (
     CommandedEGR,
     ControlModuleVoltage,
     CoolantTemp,
+    Distance,
     EGRError,
     EngineLoad,
     EvaporativePurge,
@@ -62,12 +65,16 @@ KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 ICON_DIR = os.path.join(KV_DIR, "images")
 Q_ = metric.Quantity
 
-US_UNITS = {
-    "degree_Celsius": ("degree_Fahrenheit", "°F"),
-    "kilometer / hour": ("mile / hour", "mph"),
-    "gram / second": ("pound / minute", "lb/min"),
-    "meter / second ** 2": ("foot / second ** 2", "ft/s²"),
+METRIC_TO_US_UNITS = {
+    "degree_Celsius": "degree_Fahrenheit",
+    "kilometer": "mile",
+    "kilometer_per_hour": "mile_per_hour",
+    "gram_per_second": "pound / minute",
+    "meter_per_second ** 2": "foot / second ** 2",
 }
+
+US_CUSTOMARY_NAME = 'US Customary'
+METRIC_NAME = 'Metric'
 
 DB_UPDATE_FREQUENCY = Q_(5, 'sec')
 DB_UPDATE_DATA_TYPES = [
@@ -81,25 +88,50 @@ emulator = None
 debug = defaults.DEBUG_MODE
 emu_port = defaults.DEBUG_PORT
 
-
-def get_display_unit(unit, unit_label):
+def to_user_preferred_units(q):
     app = App.get_running_app()
-    if app is not None and app.preferred_units == "US Customary":
-        return US_UNITS.get(unit, (unit, unit_label))
-    return unit, unit_label
+    if app is not None and app.state.preferred_units == US_CUSTOMARY_NAME and q.units is not None and str(q.units) in METRIC_TO_US_UNITS:
+        return q.to(METRIC_TO_US_UNITS.get(str(q.units)))
+    return q
 
+def format_quantity(q):
+    return f"{to_user_preferred_units(q):.1f~P}"
 
-def format_quantity(quantity, unit, unit_label):
-    display_unit, display_label = get_display_unit(unit, unit_label)
-    return f"{quantity.to(display_unit).magnitude:.1f} {display_label}"
+PARTS_LIST = [
+    DataTypes.EngineOil(),
+    DataTypes.TireRotation(),
+    DataTypes.Battery(),
+    DataTypes.TestMaintainablePart(),
+]
+PART_NAMES_LIST = [
+    DataTypes.EngineOil().name,
+    DataTypes.TireRotation().name,
+    DataTypes.Battery().name,
+    DataTypes.TestMaintainablePart().name,
+]
 
+class MaintenanceStore:
+    def __init__(self, parts=PART_NAMES_LIST):
+        self._data = {p: None for p in parts}
+        self.on_change = None
 
-def format_obd_reading(data_type, unit, unit_label):
-    quantity = api.request_instant(data_type())
-    if quantity is None:
-        return "Unavailable"
-    return format_quantity(quantity, unit, unit_label)
+    def from_json(self, list):
+        for part, ts in list.items():
+            if part in self._data and ts:
+                self._data[part] = datetime.fromisoformat(ts)
 
+    def to_json(self):
+        return {p: (t.isoformat() if t else None) for p, t in self._data.items()}
+
+    def items(self):
+        return list(self._data.items())
+
+    def record(self, part_name):
+        now = datetime.now().replace(microsecond=0)
+        self._data[part_name] = now
+        if self.on_change:
+            self.on_change()
+        return now
 
 class SettingRow(BoxLayout):
     title = StringProperty("")
@@ -192,15 +224,20 @@ class WidgetPage(Screen):
     def remove_page_widget(self, widget):
         self.ids.home_widget_list.remove_widget(widget)
 
+def disable_sidebar(obj):
+    obj.ids.sidebar.width = dp(72)
+    obj.ids.settingsButton.opacity = 0
+    obj.ids.settingsButton.disabled = True
+    obj.ids.maintenanceButton.opacity = 0
+    obj.ids.maintenanceButton.disabled = True
+    obj.ids.brightnessSlider.opacity = 0
+    obj.ids.brightnessSlider.disabled = True
+    obj.ids.brightnessSliderLabel.opacity = 0
+    obj.ids.brightnessSliderLabel.disabled = True
+
 class HomeScreen(WidgetPage):
     def on_pre_enter(self, *args):
-        self.ids.sidebar.width = dp(72)
-        self.ids.settingsButton.opacity = 0
-        self.ids.settingsButton.disabled = True
-        self.ids.brightnessSlider.opacity = 0
-        self.ids.brightnessSlider.disabled = True
-        self.ids.brightnessSliderLabel.opacity = 0
-        self.ids.brightnessSliderLabel.disabled = True
+        disable_sidebar(self)
 
     def change_widget_size(self, widget):
         if widget.size_hint_x == 0.5:
@@ -214,13 +251,7 @@ class HomeScreen(WidgetPage):
 
 class CodeView(WidgetPage):
     def on_pre_enter(self, *args):
-        self.ids.sidebar.width = dp(72)
-        self.ids.settingsButton.opacity = 0
-        self.ids.settingsButton.disabled = True
-        self.ids.brightnessSlider.opacity = 0
-        self.ids.brightnessSlider.disabled = True
-        self.ids.brightnessSliderLabel.opacity = 0
-        self.ids.brightnessSliderLabel.disabled = True
+        disable_sidebar(self)
 
     def turn_off(self):
         pass
@@ -231,12 +262,53 @@ def update_db(dt=0):
 
 def update_distance(dt=0):
     speed = Speed()
-    if (t := api.db_read_instant(speed)) is not None:
+    if (t := api.db_request_instant(speed)) is not None:
         speed.quantity = t
     else:
         speed.quantity = Q_(0, 'kilometer / hour')
 
     api.update_distance(speed, DB_UPDATE_FREQUENCY)
+
+def check_maintainables():
+    dist = api.db_request_instant(Distance())
+
+    # TODO:
+        # get current dist value
+        # for each maintainable thing:
+            #  get saved dist value from db
+            #  if > threshold, notify
+    # TODO: (punch current distance and time)
+    # use api call to update the database record
+
+
+TS_FORMAT = "%Y-%m-%d %H:%M"
+
+def format_ts(dt):
+    return dt.strftime(TS_FORMAT) if dt else "Never"
+
+class MaintenanceRow(BoxLayout):
+    part_name = StringProperty("")
+    last_checked = StringProperty("Never")
+
+    __events__ = ("on_record",)
+
+    def on_record(self):
+        pass  # default handler; the screen binds to this
+
+class MaintenanceScreen(Screen):
+    def __init__(self, store: MaintenanceStore, **kwargs):
+        super().__init__(**kwargs)
+        self.store = store
+        self._rows = {}
+        for part, ts in self.store.items():
+            row = MaintenanceRow(part_name=part, last_checked=format_ts(ts))
+            row.bind(on_record=self._on_record)
+            self._rows[part] = row
+            self.ids.maintenance_list.add_widget(row)
+
+    def _on_record(self, row):
+        ts = self.store.record(row.part_name)
+        row.last_checked = format_ts(ts)
 
 class LiveWidgetCodeView(CodeView):
     def on_enter(self, *args):
@@ -254,38 +326,32 @@ class LiveWidgetCodeView(CodeView):
             if hasattr(widget, "refresh_data"):
                 widget.refresh_data(dt)
 
+def format_widget_reading(name, data_type):
+    if (t := api.request_instant(data_type)) is not None:
+        return f"{name}: {format_quantity(t)}"
+    else:
+        return f"{name} unavailable"
+
 class FuelWidget(BoxLayout):
     text = StringProperty("")
     fuel_level = StringProperty("Fuel level unavailable")
 
     def refresh_data(self, dt=0):
-        quantity = api.request_instant(FuelLevel())
-        if quantity is None:
-            self.fuel_level = "Fuel level unavailable"
-            return
-        self.fuel_level = f"Fuel level: {quantity.to('percent').magnitude:.1f}%"
+        self.fuel_level = format_widget_reading("Fuel Level", FuelLevel())
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
     engine_performance = StringProperty("Engine performance unavailable")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(RPM, "rpm", "rpm")
-        self.engine_performance = (
-            f"Engine speed: {reading}" if reading != "Unavailable"
-            else "Engine speed unavailable"
-        )
+        self.engine_performance = format_widget_reading("Engine Speed", RPM)
 
 class EmissionsWidget(BoxLayout):
     text = StringProperty("")
     emissions = StringProperty("Fuel trim unavailable")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(ShortFuelTrim1, "percent", "%")
-        self.emissions = (
-            f"Short-term fuel trim: {reading}"
-            if reading != "Unavailable" else "Fuel trim unavailable"
-        )
+        self.emissions = format_widget_reading("Short-Term Fuel Trim", ShortFuelTrim1())
 
 class TransmissionWidget(BoxLayout):
     text = StringProperty("")
@@ -303,32 +369,23 @@ class TransmissionWidget(BoxLayout):
             self.transmission = "RPM-to-speed ratio: — (stopped)"
             return
 
-        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
-        speed = vehicle_speed.to(speed_unit).magnitude
-        ratio = engine_speed.to("rpm").magnitude / speed
-        self.transmission = f"RPM-to-speed ratio:\n {ratio:.1f} rpm/({speed_label})"
+        vehicle_speed = to_user_preferred_units(vehicle_speed)
+        ratio = engine_speed / vehicle_speed
+        self.transmission = f"RPM-to-speed ratio:\n {format_quantity(ratio)}"
 
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
-    drivetrain = StringProperty("Engine load unavailable")
+    drivetrain = StringProperty("Engine Load unavailable")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(EngineLoad, "percent", "%")
-        self.drivetrain = (
-            f"Engine load: {reading}" if reading != "Unavailable"
-            else "Engine load unavailable"
-        )
+        self.drivetrain = format_widget_reading("Engine Load", EngineLoad())
 
 class SpeedWidget(BoxLayout):
     text = StringProperty("")
     speed = StringProperty("Speed unavailable")
 
     def refresh_data(self, dt=0):
-        quantity = api.request_instant(Speed())
-        if quantity is None:
-            self.speed = "Speed unavailable"
-            return
-        self.speed = f"Speed: {format_quantity(quantity, 'kilometer / hour', 'km/h')}"
+        self.speed = format_widget_reading("Speed", Speed())
 
 class BrakeWidget(BoxLayout):
     text = StringProperty("")
@@ -362,7 +419,7 @@ class BrakeWidget(BoxLayout):
                 deceleration_quantity = Q_(
                     deceleration, "meter / second ** 2"
                 )
-                self.brakeStat = "Estimated deceleration: " + format_quantity(
+                self.brakeStat = "Estimated deceleration:\n" + format_quantity(
                     deceleration_quantity, "meter / second ** 2", "m/s²"
                 )
             else:
@@ -373,11 +430,12 @@ class StabilityAndTractionWidget(BoxLayout):
     stabilityStat = StringProperty("Throttle/load unavailable")
 
     def refresh_data(self, dt=0):
-        throttle = format_obd_reading(ThrottlePos, "percent", "%")
-        engine_load = format_obd_reading(EngineLoad, "percent", "%")
-        self.stabilityStat = (
-            f"Throttle: {throttle}\nEngine load: {engine_load}"
-        )
+        if (t := api.request_instant(ThrottlePos())) is not None and (e := api.request_instant(EngineLoad())) is not None:
+            throttle = t
+            engine_load = e
+            self.stabilityStat = (
+                f"Throttle: {format_quantity(throttle)}\nEngine load: {format_quantity(engine_load)}"
+            )
 
 class SteeringAndSuspensionWidget(BoxLayout):
     text = StringProperty("")
@@ -524,10 +582,10 @@ class DiagnosticsOverviewScreen(CodeView):
 
     def refresh_diagnostics(self, dt=0):
         readings = self.diagnostic_readings.get(self.diagnostic_group, ())
-        lines = [
-            f"{label}: {format_obd_reading(data_type, unit, unit_label)}"
-            for label, data_type, unit, unit_label in readings
-        ]
+        lines = []
+        for label, data_type, unit, unit_label in readings:
+            if (t := api.request_instant(data_type())) is not None:
+                lines.append(f"{label}: {format_quantity(t)}")
         if self.diagnostic_group == "network_connectivity":
             connection = "Connected" if api.bt_connection_status() else "Disconnected"
             lines.insert(0, f"OBD adapter: {connection}")
@@ -989,7 +1047,7 @@ class FuelGraphView(CodeView):
         self.point_plot.points = points
 
     def read_fuel_rate(self):
-        if (t := api.db_read_instant(self.fuel)) is not None:
+        if (t := api.db_request_instant(self.fuel)) is not None:
             self.fuel.quantity = t
             return self.fuel.quantity.magnitude
         else:
@@ -1103,9 +1161,16 @@ class SpeedGraphView(CodeView):
             graph.xmax = len(buckets) - 1
             graph.x_tick_font_size = "9sp" if self.time_unit == "Month" else ""
             graph.x_tick_angle = 90 if self.time_unit == "Month" else 0
-        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
+
+        app = App.get_running_app()
+        if app.state.preferred_units == 'Metric':
+            speed_units = 'kilometer / hour'
+            speed_label = 'km/h'
+        else:
+            speed_units = 'mile / hour'
+            speed_label = 'mph'
         points = [
-            (x, Q_(speed, "kilometer / hour").to(speed_unit).magnitude)
+            (x, Q_(speed, "kilometer / hour").to(speed_units).magnitude)
             for x, speed in points
         ]
         graph.ylabel = f"Speed ({speed_label})"
@@ -1117,7 +1182,7 @@ class SpeedGraphView(CodeView):
         self.point_plot.points = points
 
     def read_speed_rate(self):
-        if (t := api.db_read_instant(self.speed)) is not None:
+        if (t := api.db_request_instant(self.speed)) is not None:
             self.speed.quantity = t
             return self.speed.quantity.magnitude
         else:
@@ -1180,8 +1245,9 @@ class ConnectivityWidget(BoxLayout):
 
     def refresh_data(self, dt=0):
         connection = "Connected" if api.bt_connection_status() else "Disconnected"
-        voltage = format_obd_reading(ControlModuleVoltage, "volt", "V")
-        self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage}"
+        if (v := api.request_instant(ControlModuleVoltage())) is not None:
+            voltage = to_user_preferred_units(v)
+            self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage}"
 
 
 class BCodeView(LiveWidgetCodeView):
@@ -1203,10 +1269,54 @@ class SettingsScreen(Screen):
     def turn_off(self):
         pass
 
-class TunaCar(App):
+class AppState(EventDispatcher):
+    # Class-level declarations (required)
     brightness = NumericProperty(5)
     preferred_units = StringProperty("Metric")
+
+    _PERSISTED = ("brightness", "preferred_units")
+
+    def __init__(self, path, **kwargs):
+        super().__init__(**kwargs)
+        self.path = path
+        self.maintenance_store = MaintenanceStore()
+        self._load()
+        # Bind AFTER loading so loading doesn't trigger saves
+        self.bind(**{name: self._on_change for name in self._PERSISTED})
+        self.maintenance_store.on_change = self.save
+
+    def _on_change(self, *args):
+        self.save()
+
+    def _load(self):
+        try:
+            with open(self.path) as f:
+                saved = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return
+        for name in self._PERSISTED:          # whitelist, ignore unknown keys
+            if name in saved:
+                setattr(self, name, saved[name])
+        if "maintenance_store" in saved:
+            self.maintenance_store.from_json(saved["maintenance_store"])
+
+    def save(self):
+        payload = {name: getattr(self, name) for name in self._PERSISTED}
+        payload["maintenance_store"] = self.maintenance_store.to_json()
+
+        d = os.path.dirname(os.path.abspath(self.path))
+        fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+        with os.fdopen(fd, "w") as f:
+            json.dump(payload, f, indent=2)
+        os.replace(tmp, self.path)
+
+class TunaCar(App):
+    state = ObjectProperty(None)
     icon_dir = StringProperty(ICON_DIR)
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        os.makedirs(self.user_data_dir, exist_ok=True)
+        self.state = AppState(os.path.join(self.user_data_dir, "state.json"))
 
     def show_widget_info(self, text):
         WidgetInfoPopup(text=text).open()
@@ -1219,6 +1329,7 @@ class TunaCar(App):
 
         Builder.load_file(os.path.join(KV_DIR, "home.kv"))
         Builder.load_file(os.path.join(KV_DIR, "settings.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "maintenance.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "powertrain.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "chassis.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
@@ -1235,6 +1346,7 @@ class TunaCar(App):
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
+        sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
         for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",

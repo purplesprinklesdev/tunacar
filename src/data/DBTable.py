@@ -101,3 +101,8 @@ class DBTable(Enum):
     OIL_TEMP = 'oil_temp'
     FUEL_INJECT_TIMING = 'fuel_inject_timing'
     FUEL_RATE = 'fuel_rate'
+
+    OIL = 'oil'
+    TIRE_ROTATION = 'tire_rot'
+    TRANSMISSION_FLUID = 'tm_fluid'
+    TEST_MAINTAINABLE_PART = 'test_part'

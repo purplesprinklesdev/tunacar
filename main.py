@@ -299,9 +299,9 @@ class DialGaugeWidget(BoxLayout):
             ))
         self._face_outline.points = outline_points
 
-        sweep_start = 225
+        sweep_start = 315
         sweep_degrees = 270
-        arc_radius = radius * 0.78
+        arc_radius = radius * 0.96
         arc_points = []
         for index in range(65):
             angle = math.radians(sweep_start + sweep_degrees * index / 64)
@@ -329,7 +329,7 @@ class DialGaugeWidget(BoxLayout):
             )
         self.needle_fraction = max(0, min(1, fraction))
         needle_angle = math.radians(
-            sweep_start + sweep_degrees * self.needle_fraction
+            sweep_start + sweep_degrees - sweep_degrees * self.needle_fraction
         )
         needle_radius = radius * 0.68
         self._needle.points = [

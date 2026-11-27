@@ -3,8 +3,9 @@ import time
 
 import pint
 
-from src.data.DataTypes import DBWriteable, OBDQueryable
-from src.data.UnitSystem import metric
+from src.data import DataTypes
+from src.data.DataTypes import DBWriteable, OBDQueryable, QueryableAndWriteable
+from src.data.UnitSystem import metric, to_metric
 from src.repository import BTRepository, DBRepository
 
 FUZZ_FACTOR_SCALE = 0.8
@@ -48,3 +49,31 @@ def db_open(db_path: str):
 
 def db_close():
     return DBRepository.db_close()
+
+def db_create(type: DBWriteable):
+    return DBRepository.db_create(type)
+
+def db_create_from_obd(type: QueryableAndWriteable):
+    if (t := request_instant(type)) is not None:
+        type.quantity = t
+    else:
+        return False
+    return db_create(type)
+
+def db_read_instant(type: DBWriteable):
+    q = DBRepository.db_read_instant(type)
+    if q is None or type.unit is None:
+        return q
+    else:
+        return Q_(q.magnitude, type.unit)
+
+def update_distance(speed_instant: DataTypes.Speed, time_interval: Q_):
+    current = DataTypes.Distance()
+    if (t := db_read_instant(current)) is not None:
+        current.quantity = t
+    else:
+        current.quantity = Q_(0, current.unit)
+
+    current.quantity += speed_instant.quantity * time_interval;
+
+    return DBRepository.db_create(current)

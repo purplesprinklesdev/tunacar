@@ -91,7 +91,7 @@ def get_alerts() -> list[Alert]:
         return _alert_poller.get_alerts()
 
 
-def start_polling_alerts(frequency: float = defaults.POLLING_FREQUENCY):
+def start_polling_alerts(frequency: float):
     """Start checking all registered alertable data types at a fixed interval."""
     global _alert_poller
     with _alert_poller_lock:

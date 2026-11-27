@@ -2,6 +2,7 @@
 import sys
 import time
 import subprocess
+import math
 from kivy.config import Config
 Config.set('graphics', 'resizable', '0')
 Config.set('graphics', 'width', '800')
@@ -17,9 +18,11 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.event import EventDispatcher
+from kivy.graphics import Color, Ellipse, Line
 from kivy.lang import Builder
 from kivy.metrics import dp
 from kivy.properties import (
+    BooleanProperty,
     ListProperty,
     NumericProperty,
     ObjectProperty,
@@ -187,6 +190,191 @@ class BCodeWidget(BoxLayout):
 class UCodeWidget(BoxLayout):
     text = StringProperty("")
 
+class ThermometerWidget(BoxLayout):
+    temperature_c = NumericProperty(0)
+    minimum_c = NumericProperty(-40)
+    maximum_c = NumericProperty(120)
+    fill_fraction = NumericProperty(0)
+    liquid_color = ListProperty([0.5, 0.5, 0.5, 1])
+    temperature_text = StringProperty("Unavailable")
+
+    def set_temperature(self, temperature_c, display_text=None):
+        if temperature_c is None:
+            self.temperature_text = "Unavailable"
+            self.fill_fraction = 0
+            self.liquid_color = [0.5, 0.5, 0.5, 1]
+            return
+
+        if self.maximum_c <= self.minimum_c:
+            raise ValueError("maximum_c must be greater than minimum_c")
+
+        self.temperature_c = float(temperature_c)
+        fraction = (
+            (self.temperature_c - self.minimum_c)
+            / (self.maximum_c - self.minimum_c)
+        )
+        self.fill_fraction = max(0, min(1, fraction))
+        self.temperature_text = display_text or f"{self.temperature_c:.1f} °C"
+
+        if self.temperature_c > 0:
+            self.liquid_color = [0.9, 0.1, 0.1, 1]
+        elif self.temperature_c < 0:
+            self.liquid_color = [0.1, 0.35, 0.9, 1]
+        else:
+            self.liquid_color = [0.5, 0.5, 0.5, 1]
+
+
+class DialGaugeWidget(BoxLayout):
+    title = StringProperty("Gauge")
+    unit = StringProperty("")
+    min_value = NumericProperty(0)
+    max_value = NumericProperty(100)
+    precision = NumericProperty(0)
+    value = NumericProperty(0)
+    value_text = StringProperty("Unavailable")
+    available = BooleanProperty(False)
+    needle_fraction = NumericProperty(0)
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+
+        with self.canvas.before:
+            Color(0.12, 0.14, 0.17, 1)
+            self._face = Ellipse()
+
+            Color(0.76, 0.79, 0.82, 1)
+            self._face_outline = Line(points=[], close=True, width=dp(1))
+            self._scale_arc = Line(points=[], width=dp(3))
+            self._ticks = [
+                Line(points=[], width=dp(1))
+                for _ in range(11)
+            ]
+
+            self._needle_color = Color(0.95, 0.2, 0.16, 1)
+            self._needle = Line(points=[], width=dp(3))
+            self._hub = Ellipse()
+
+        self.bind(
+            pos=self._update_dial,
+            size=self._update_dial,
+            value=self._update_dial,
+            min_value=self._update_dial,
+            max_value=self._update_dial,
+            available=self._update_dial,
+        )
+        self._update_dial()
+
+    def set_reading(self, value):
+        if self.max_value <= self.min_value:
+            raise ValueError("max_value must be greater than min_value")
+
+        if value is None:
+            self.available = False
+            self.value_text = "Unavailable"
+            self._update_dial()
+            return
+
+        self.value = float(value)
+        self.available = True
+        formatted_value = f"{self.value:.{int(self.precision)}f}"
+        self.value_text = (
+            f"{formatted_value} {self.unit}" if self.unit else formatted_value
+        )
+        self._update_dial()
+
+    def _update_dial(self, *_):
+        radius = max(0, min(self.width, self.height) * 0.37)
+        center_x = self.center_x
+        center_y = self.y + self.height * 0.51
+
+        self._face.pos = (center_x - radius, center_y - radius)
+        self._face.size = (radius * 2, radius * 2)
+
+        outline_points = []
+        for index in range(65):
+            angle = 2 * math.pi * index / 64
+            outline_points.extend((
+                center_x + radius * math.cos(angle),
+                center_y + radius * math.sin(angle),
+            ))
+        self._face_outline.points = outline_points
+
+        sweep_start = 225
+        sweep_degrees = 270
+        arc_radius = radius * 0.78
+        arc_points = []
+        for index in range(65):
+            angle = math.radians(sweep_start + sweep_degrees * index / 64)
+            arc_points.extend((
+                center_x + arc_radius * math.cos(angle),
+                center_y + arc_radius * math.sin(angle),
+            ))
+        self._scale_arc.points = arc_points
+
+        for index, tick in enumerate(self._ticks):
+            angle = math.radians(sweep_start + sweep_degrees * index / 10)
+            outer_radius = radius * 0.9
+            inner_radius = radius * (0.76 if index % 2 == 0 else 0.81)
+            tick.points = [
+                center_x + inner_radius * math.cos(angle),
+                center_y + inner_radius * math.sin(angle),
+                center_x + outer_radius * math.cos(angle),
+                center_y + outer_radius * math.sin(angle),
+            ]
+
+        fraction = 0
+        if self.max_value > self.min_value and self.available:
+            fraction = (self.value - self.min_value) / (
+                self.max_value - self.min_value
+            )
+        self.needle_fraction = max(0, min(1, fraction))
+        needle_angle = math.radians(
+            sweep_start + sweep_degrees * self.needle_fraction
+        )
+        needle_radius = radius * 0.68
+        self._needle.points = [
+            center_x,
+            center_y,
+            center_x + needle_radius * math.cos(needle_angle),
+            center_y + needle_radius * math.sin(needle_angle),
+        ]
+        self._needle_color.rgba = (
+            (0.95, 0.2, 0.16, 1) if self.available else (0.55, 0.58, 0.62, 1)
+        )
+        hub_radius = max(dp(4), radius * 0.08)
+        self._hub.pos = (center_x - hub_radius, center_y - hub_radius)
+        self._hub.size = (hub_radius * 2, hub_radius * 2)
+
+
+DIAL_GAUGE_SPECS = {
+    RPM: ("Engine speed", "rpm", "rpm", 0, 6000, 0),
+    Speed: ("Speed", "kilometer / hour", "kph", 0, 240, 0),
+    FuelLevel: ("Fuel level", "percent", "%", 0, 100, 0),
+    ControlModuleVoltage: ("Module voltage", "volt", "V", 0, 18, 1),
+}
+
+
+def update_dial_gauge(gauge, data_type, quantity):
+    title, unit, unit_label, minimum, maximum, precision = (
+        DIAL_GAUGE_SPECS[data_type]
+    )
+    app = App.get_running_app()
+    if data_type is Speed and app.state.preferred_units == US_CUSTOMARY_NAME:
+        unit = 'mile / hour'
+        unit_label = 'mph'
+        maximum = 150
+
+    gauge.title = title
+    gauge.unit = unit_label
+    gauge.min_value = minimum
+    gauge.max_value = maximum
+    gauge.precision = precision
+    value = (
+        quantity.to(unit).magnitude if quantity is not None else None
+    )
+    gauge.set_reading(value)
+
+
 class WidgetInfoPopup(ModalView):
     text = StringProperty("")
 
@@ -301,7 +489,7 @@ def maintenance_alert(part_type):
     # TODO: replace print with notification
     # TODO: this is called every DB_UPDATE_FREQUENCY,
     # so check that there isn't already an active alert.
-    print(f"Do maintenance: {part_type}")
+    print(f"Do maintenance: {part_type.name}")
 
 TS_FORMAT = "%Y-%m-%d %H:%M"
 
@@ -360,6 +548,10 @@ class FuelWidget(BoxLayout):
 
     def refresh_data(self, dt=0):
         self.fuel_level = format_widget_reading("Fuel Level", FuelLevel())
+        quantity = api.request_instant(FuelLevel())
+        gauge = self.ids.get("fuel_gauge")
+        if gauge is not None:
+            update_dial_gauge(gauge, FuelLevel, quantity)
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
@@ -367,6 +559,10 @@ class EnginePerformanceWidget(BoxLayout):
 
     def refresh_data(self, dt=0):
         self.engine_performance = format_widget_reading("Engine Speed", RPM)
+        quantity = api.request_instant(RPM())
+        gauge = self.ids.get("rpm_gauge")
+        if gauge is not None:
+            update_dial_gauge(gauge, RPM, quantity)
 
 class EmissionsWidget(BoxLayout):
     text = StringProperty("")
@@ -382,6 +578,12 @@ class TransmissionWidget(BoxLayout):
     def refresh_data(self, dt=0):
         engine_speed = api.request_instant(RPM())
         vehicle_speed = api.request_instant(Speed())
+        rpm_gauge = self.ids.get("rpm_gauge")
+        if rpm_gauge is not None:
+            update_dial_gauge(rpm_gauge, RPM, engine_speed)
+        speed_gauge = self.ids.get("speed_gauge")
+        if speed_gauge is not None:
+            update_dial_gauge(speed_gauge, Speed, vehicle_speed)
         if engine_speed is None or vehicle_speed is None:
             self.transmission = "RPM-to-speed ratio unavailable"
             return
@@ -408,6 +610,10 @@ class SpeedWidget(BoxLayout):
 
     def refresh_data(self, dt=0):
         self.speed = format_widget_reading("Speed", Speed())
+        quantity = api.request_instant(Speed())
+        gauge = self.ids.get("speed_gauge")
+        if gauge is not None:
+            update_dial_gauge(gauge, Speed, quantity)
 
 class BrakeWidget(BoxLayout):
     text = StringProperty("")
@@ -429,21 +635,19 @@ class BrakeWidget(BoxLayout):
         self._last_speed_time = now
 
         if previous_speed is None or previous_time is None:
-            self.brakeStat = "Sampling speed for deceleration..."
+            self.brakeStat = f"Sampling speed\nfor deceleration..."
         elif speed_mps <= 0:
             self.brakeStat = "Stopped"
         else:
             elapsed = now - previous_time
             if elapsed <= 0:
-                self.brakeStat = "Sampling speed for deceleration..."
+                self.brakeStat = f"Sampling speed\nfor deceleration..."
             elif speed_mps < previous_speed:
                 deceleration = (previous_speed - speed_mps) / elapsed
                 deceleration_quantity = Q_(
                     deceleration, "meter / second ** 2"
                 )
-                self.brakeStat = "Estimated deceleration:\n" + format_quantity(
-                    deceleration_quantity, "meter / second ** 2", "m/s²"
-                )
+                self.brakeStat = "Estimated deceleration:\n" + format_quantity(deceleration_quantity)
             else:
                 self.brakeStat = "No deceleration"
 
@@ -604,14 +808,75 @@ class DiagnosticsOverviewScreen(CodeView):
 
     def refresh_diagnostics(self, dt=0):
         readings = self.diagnostic_readings.get(self.diagnostic_group, ())
+        gauge_readings = {}
+        temperature = None
+        temperature_label = None
+        temperature_display = None
         lines = []
         for label, data_type, unit, unit_label in readings:
             if (t := api.request_instant(data_type())) is not None:
-                lines.append(f"{label}: {format_quantity(t)}")
+                quantity = t
+                reading = format_quantity(t)
+            else:
+                quantity = None
+                reading = "Unavailable"
+
+            lines.append(f"{label}: {reading}")
+
+            if data_type in DIAL_GAUGE_SPECS:
+                gauge_readings[data_type] = quantity
+
+            if unit == "degree_Celsius":
+                temperature = quantity
+                temperature_label = label
+                temperature_display = reading
+
         if self.diagnostic_group == "network_connectivity":
             connection = "Connected" if api.bt_connection_status() else "Disconnected"
             lines.insert(0, f"OBD adapter: {connection}")
+
         self.diagnostics_text = "\n".join(lines)
+        self._refresh_diagnostic_gauges(gauge_readings)
+
+        thermometer = self.ids.get("thermometer")
+        if thermometer is not None:
+            has_temperature_stat = temperature_label is not None
+            thermometer.opacity = 1 if has_temperature_stat else 0
+
+            if has_temperature_stat:
+                temperature_c = (
+                    temperature.to("degree_Celsius").magnitude
+                    if temperature is not None
+                    else None
+                )
+                display_text = (
+                    f"{temperature_label}\n{temperature_display}"
+                    if temperature is not None
+                    else None
+                )
+                thermometer.set_temperature(temperature_c, display_text)
+
+    def _refresh_diagnostic_gauges(self, readings):
+        gauge_container = self.ids.get("diagnostic_gauges")
+        if gauge_container is None:
+            return
+
+        gauges = getattr(self, "_diagnostic_gauges", {})
+        for data_type in tuple(gauges):
+            if data_type not in readings:
+                gauge_container.remove_widget(gauges.pop(data_type))
+
+        for data_type, quantity in readings.items():
+            gauge = gauges.get(data_type)
+            if gauge is None:
+                gauge = DialGaugeWidget()
+                gauge.size_hint_y = None
+                gauge.height = dp(190)
+                gauges[data_type] = gauge
+                gauge_container.add_widget(gauge)
+            update_dial_gauge(gauge, data_type, quantity)
+
+        self._diagnostic_gauges = gauges
 
     def refresh_trouble_codes(self):
         if self.diagnostic_group == "brakes":
@@ -857,7 +1122,7 @@ class DiagnosticsOverviewScreen(CodeView):
     def refresh_body_electronics_trouble_codes(self):
         categories = self.classify_body_electronics_dtcs(api.get_dtc())
         if categories is None:
-            self.trouble_codes_text = "Body electronics DTC status: unavailable"
+            self.trouble_codes_text = "Body electronics\nDTC status: unavailable"
             return
 
         lines = []
@@ -1269,7 +1534,7 @@ class ConnectivityWidget(BoxLayout):
         connection = "Connected" if api.bt_connection_status() else "Disconnected"
         if (v := api.request_instant(ControlModuleVoltage())) is not None:
             voltage = to_user_preferred_units(v)
-            self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage}"
+            self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage:.1f~P}"
 
 
 class BCodeView(LiveWidgetCodeView):

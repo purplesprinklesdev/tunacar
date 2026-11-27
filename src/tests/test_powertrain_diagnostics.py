@@ -1,18 +1,170 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from kivy.uix.gridlayout import GridLayout
+
 from main import (
     CodeView,
+    DialGaugeWidget,
     DiagnosticsOverviewScreen,
+    EnginePerformanceWidget,
+    FuelWidget,
     SpeedWidget,
     SpeedGraphView,
     TransmissionWidget,
     format_obd_reading,
 )
-from src.data.DataTypes import CoolantTemp, MAF, RPM
+from src.data.DataTypes import (
+    ControlModuleVoltage,
+    CoolantTemp,
+    FuelLevel,
+    MAF,
+    RPM,
+    Speed,
+)
 from src.data.UnitSystem import metric
 
 Q_ = metric.Quantity
+
+
+def test_dial_gauge_formats_reading_and_clamps_needle_to_scale():
+    gauge = DialGaugeWidget(
+        title="Speed",
+        unit="mph",
+        min_value=0,
+        max_value=120,
+    )
+
+    gauge.set_reading(60)
+    assert gauge.value_text == "60 mph"
+    assert gauge.needle_fraction == 0.5
+    assert gauge.available
+
+    gauge.set_reading(150)
+    assert gauge.needle_fraction == 1
+    assert gauge.value_text == "150 mph"
+
+
+def test_dial_gauge_shows_unavailable_reading():
+    gauge = DialGaugeWidget(title="Fuel", unit="%")
+
+    gauge.set_reading(50)
+    gauge.set_reading(None)
+
+    assert gauge.value_text == "Unavailable"
+    assert gauge.needle_fraction == 0
+    assert not gauge.available
+
+
+def test_dial_gauge_rejects_invalid_scale():
+    import pytest
+
+    gauge = DialGaugeWidget(min_value=100, max_value=100)
+
+    with pytest.raises(ValueError, match="max_value must be greater"):
+        gauge.set_reading(50)
+
+
+@patch("main.api.request_instant")
+def test_fuel_widget_updates_its_gauge_from_live_fuel_level(mock_request):
+    mock_request.return_value = Q_(42, "percent")
+    widget = FuelWidget()
+    widget.ids["fuel_gauge"] = DialGaugeWidget()
+
+    widget.refresh_data()
+
+    assert widget.ids.fuel_gauge.title == "Fuel level"
+    assert widget.ids.fuel_gauge.value_text == "42 %"
+    mock_request.assert_called_once()
+
+
+@patch("main.api.request_instant", return_value=Q_(1800, "rpm"))
+def test_engine_performance_widget_updates_rpm_gauge(mock_request):
+    widget = EnginePerformanceWidget()
+    widget.ids["rpm_gauge"] = DialGaugeWidget()
+
+    widget.refresh_data()
+
+    assert widget.ids.rpm_gauge.value_text == "1800 rpm"
+    mock_request.assert_called_once()
+
+
+@patch("main.api.request_instant", return_value=Q_(72, "kilometer / hour"))
+def test_speed_widget_updates_speed_gauge(mock_request):
+    widget = SpeedWidget()
+    widget.ids["speed_gauge"] = DialGaugeWidget()
+
+    widget.refresh_data()
+
+    assert widget.ids.speed_gauge.value_text == "72 km/h"
+    mock_request.assert_called_once()
+
+
+@patch(
+    "main.App.get_running_app",
+    return_value=SimpleNamespace(preferred_units="US Customary"),
+)
+@patch("main.api.request_instant", return_value=Q_(100, "kilometer / hour"))
+def test_speed_widget_gauge_uses_preferred_imperial_unit(mock_request, mock_app):
+    widget = SpeedWidget()
+    widget.ids["speed_gauge"] = DialGaugeWidget()
+
+    widget.refresh_data()
+
+    assert widget.ids.speed_gauge.unit == "mph"
+    assert widget.ids.speed_gauge.max_value == 150
+    assert widget.ids.speed_gauge.value_text == "62 mph"
+    mock_request.assert_called_once()
+
+
+@patch("main.api.request_instant")
+def test_diagnostic_overview_adds_gauges_for_rpm_speed_and_voltage(mock_request):
+    mock_request.side_effect = [
+        Q_(50, "kilometer / hour"),
+        Q_(1500, "rpm"),
+        Q_(40, "percent"),
+        Q_(90, "degree_Celsius"),
+        Q_(14.2, "volt"),
+    ]
+    screen = DiagnosticsOverviewScreen(diagnostic_group="transmission")
+    screen.ids["diagnostic_gauges"] = GridLayout(cols=2)
+
+    screen.refresh_diagnostics()
+
+    gauges = screen._diagnostic_gauges
+    assert set(gauges) == {Speed, RPM, ControlModuleVoltage}
+    assert gauges[Speed].value_text == "50 km/h"
+    assert gauges[RPM].value_text == "1500 rpm"
+    assert gauges[ControlModuleVoltage].value_text == "14.2 V"
+    assert mock_request.call_count == 5
+
+
+@patch("main.api.bt_connection_status", return_value=False)
+@patch("main.api.request_instant", return_value=None)
+def test_diagnostic_groups_only_add_gauges_for_dial_suitable_readings(
+    mock_request, mock_connection_status
+):
+    expected_gauges = {
+        "engine": {RPM},
+        "emissions": set(),
+        "transmission": {Speed, RPM, ControlModuleVoltage},
+        "drivetrain": {Speed, RPM},
+        "brakes": {Speed},
+        "stability": {Speed},
+        "steering": {Speed},
+        "network_connectivity": {ControlModuleVoltage},
+        "body_safety": set(),
+        "body_electronics": set(),
+        "network_faults": set(),
+    }
+
+    for group, expected in expected_gauges.items():
+        screen = DiagnosticsOverviewScreen(diagnostic_group=group)
+        screen.ids["diagnostic_gauges"] = GridLayout(cols=2)
+
+        screen.refresh_diagnostics()
+
+        assert set(screen._diagnostic_gauges) == expected
 
 
 @patch("main.api.request_instant")

@@ -37,8 +37,6 @@
                     root.ids.sidebar.width = dp(180) if root.ids.sidebar.width < dp(100) else dp(72)
                     root.ids.settingsButton.opacity = 1 if root.ids.settingsButton.opacity == 0 else 0
                     root.ids.settingsButton.disabled = False if root.ids.settingsButton.disabled == True else True
-                    root.ids.maintenanceButton.opacity = 1 if root.ids.maintenanceButton.opacity == 0 else 0
-                    root.ids.maintenanceButton.disabled = False if root.ids.maintenanceButton.disabled == True else True
                     root.ids.brightnessSlider.opacity = 1 if root.ids.brightnessSlider.opacity == 0 else 0
                     root.ids.brightnessSlider.disabled = False if root.ids.brightnessSlider.disabled == True else True
                     root.ids.brightnessSliderLabel.opacity = 1 if root.ids.brightnessSliderLabel.opacity == 0 else 0
@@ -56,19 +54,6 @@
                 on_release:
                     root.manager.transition.direction = 'right'
                     root.manager.current = "settings"
-
-            Button:
-                id: maintenanceButton
-                text: "Maintenance"
-                size_hint_y: None
-                height: dp(56)
-                background_normal: ""
-                background_color: 0.47, 0.69, 0.83, 1
-                opacity: 0
-                disabled: True
-                on_release:
-                    root.manager.transition.direction = 'right'
-                    root.manager.current = "maintenance"
 
             Slider:
                 id: brightnessSlider

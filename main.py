@@ -190,6 +190,9 @@ class BCodeWidget(BoxLayout):
 class UCodeWidget(BoxLayout):
     text = StringProperty("")
 
+class MaintenanceWidget(BoxLayout):
+    text = StringProperty("")
+
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
     minimum_c = NumericProperty(-40)
@@ -391,6 +394,7 @@ class WidgetPage(Screen):
         "Chassis and Dynamics": CCodeWidget,
         "Body and Comfort": BCodeWidget,
         "Network": UCodeWidget,
+        "Maintenance": MaintenanceWidget,
     }
 
     def set_page_widget(self, current_widget, widget_name):
@@ -416,8 +420,6 @@ def disable_sidebar(obj):
     obj.ids.sidebar.width = dp(72)
     obj.ids.settingsButton.opacity = 0
     obj.ids.settingsButton.disabled = True
-    obj.ids.maintenanceButton.opacity = 0
-    obj.ids.maintenanceButton.disabled = True
     obj.ids.brightnessSlider.opacity = 0
     obj.ids.brightnessSlider.disabled = True
     obj.ids.brightnessSliderLabel.opacity = 0
@@ -1716,6 +1718,7 @@ class TunaCar(App):
                 "Chassis and Dynamics",
                 "Body and Comfort",
                 "Network",
+                "Maintenance",
             ),
             ids.powertrain_settings_panel: (
                 "Fuel",

@@ -1467,6 +1467,10 @@ class SettingsScreen(Screen):
     # TODO: Implement the turn_off method to control the device's power state
     def turn_off(self):
         pass
+    
+class AlertsScreen(CodeView):
+    pass
+    
 
 class TunaCar(App):
     brightness = NumericProperty(5)
@@ -1488,6 +1492,7 @@ class TunaCar(App):
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "chassis.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "network.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "alerts.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
@@ -1500,6 +1505,8 @@ class TunaCar(App):
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
+        sm.add_widget(AlertsScreen(name='alerts'))
+    
         for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",

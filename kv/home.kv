@@ -250,6 +250,49 @@
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Network covers communication and connectivity between the car's electronic control modules, including reported network faults and adapter status.")
 
+<AlertsWidget@BoxLayout>:
+    size_hint_y: None
+    height: dp(70)
+    orientation: "horizontal"
+    padding: dp(16), 0, 0, 0
+
+    canvas.before:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(12)]
+
+    Button:
+        text: "There are 0 Alerts"
+        font_size: "18sp"
+        color: 0, 0, 0, 1
+        background_normal: ""
+        background_color: 0, 0, 0, 0
+        text_size: self.size
+        halign: "left"
+        valign: "middle"
+        on_release:
+            app.root.transition.direction = "up"
+            app.root.current = "alerts"
+
+    Button:
+        text: "?"
+        size_hint_x: None
+        width: self.height
+        background_normal: ""
+        background_down: ""
+        background_color: 0, 0, 0, 0
+        on_release: app.show_widget_info("?")
+
+        canvas.before:
+            Color:
+                rgba: 0.47, 0.69, 0.83, 1
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
+
 <HomeScreen>:
     BoxLayout:
         orientation: "horizontal"
@@ -350,9 +393,19 @@
                 text: "Dashboard"
                 font_size: "24sp"
                 size_hint_y: None
-                height: dp(6)
+                height: dp(30)
                 color: 0, 0, 0, 1
-            
+
+            AlertsWidget:
+                canvas.after:
+                    Color:
+                        rgba: 0, 0, 0, 1
+                    # Drawn 9dp below the widget, inside the parent's dp(16) spacing,
+                    # so the 2dp line sits centered in the gap (7dp above, 7dp below).
+                    Rectangle:
+                        pos: self.x, self.y - dp(9)
+                        size: self.width, dp(2)
+
             ScrollView:
                 do_scroll_x: False
                 do_scroll_y: True

@@ -208,9 +208,9 @@ class NotificationWidget(BoxLayout):
 
         # alert.alert_type defines whether it's high or low from the safe range
         if alert.alert_type == AlertType.HIGH:
-            self.status = "Too High"
+            self.status = "Dangerously High"
         else:
-            self.status = "Too Low"
+            self.status = "Dangerously Low"
 
         self.value_text = format_quantity(alert.value, str(alert.value.units), units)
 

@@ -5,7 +5,7 @@ import pint
 
 from src.data import DataTypes
 from src.data.DataTypes import DBWriteable, OBDQueryable, QueryableAndWriteable
-from src.data.UnitSystem import metric, to_metric
+from src.data.UnitSystem import metric
 from src.repository import BTRepository, DBRepository
 
 FUZZ_FACTOR_SCALE = 0.8
@@ -15,9 +15,9 @@ def request_instant(data: OBDQueryable):
     return BTRepository.query(data)
 
 def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int, frequency: float):
-    read_frequency = timescale.to("second") / resolution
-    current = Q_(time.time(), "second")
-    fuzz_factor = Q_(frequency * FUZZ_FACTOR_SCALE, "second")
+    read_frequency = timescale.to("second").magnitude / resolution
+    current = time.time()
+    fuzz_factor = frequency * FUZZ_FACTOR_SCALE
 
     result = []
     for i in range(resolution):
@@ -28,6 +28,9 @@ def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolut
        result.append(DBRepository.db_read_one_in_range(data_type, lower_bound, upper_bound))
 
     return result
+
+def request_historical_abs(data_type: DBWriteable, time_from: float, time_to: float):
+    return DBRepository.db_read_one_in_range(data_type, time_from, time_to)
 
 def query_dtc(command: BTRepository.DTCCommand):
     return BTRepository.query_dtc(command)

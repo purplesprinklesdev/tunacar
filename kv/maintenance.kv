@@ -1,0 +1,77 @@
+<MaintenanceRow>:
+    size_hint_y: None
+    height: dp(56)
+    spacing: dp(8)
+
+    Label:
+        text: root.part_name
+        color: 0, 0, 0, 1
+        size_hint_x: 0.35
+        halign: "left"
+        valign: "middle"
+        text_size: self.size
+
+    Label:
+        text: root.last_checked
+        color: 0.25, 0.25, 0.25, 1
+        size_hint_x: 0.35
+
+    Button:
+        text: "Log Service"
+        size_hint_x: 0.3
+        background_normal: ""
+        background_color: 0.30, 0.69, 0.31, 1
+        on_release: root.dispatch("on_record")
+
+<MaintenanceScreen>:
+    BoxLayout:
+        orientation: "vertical"
+        padding: dp(16)
+        spacing: dp(12)
+
+        Label:
+            text: "Maintenance"
+            color: 0, 0, 0, 1
+            font_size: "24sp"
+            size_hint_y: None
+            height: dp(40)
+
+        # Column headers
+        BoxLayout:
+            size_hint_y: None
+            height: dp(28)
+            spacing: dp(8)
+            Label:
+                text: "Part"
+                bold: True
+                color: 0, 0, 0, 1
+                size_hint_x: 0.35
+            Label:
+                text: "Last checked"
+                bold: True
+                color: 0, 0, 0, 1
+                size_hint_x: 0.35
+            Label:
+                text: ""
+                size_hint_x: 0.3
+
+        ScrollView:
+            do_scroll_x: False
+            do_scroll_y: True
+
+            BoxLayout:
+                id: maintenance_list
+                orientation: "vertical"
+                size_hint_y: None
+                height: self.minimum_height
+                spacing: dp(8)
+
+        Button:
+            text: "Back to dashboard"
+            size_hint_y: None
+            height: dp(48)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release:
+                root.manager.transition.direction = "down"
+                root.manager.current = "home"

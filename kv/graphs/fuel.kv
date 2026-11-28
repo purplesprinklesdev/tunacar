@@ -66,9 +66,9 @@
                 min: 1
                 max: 5
                 step: 1
-                value: app.brightness
+                value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.brightness = self.value
+                on_value: app.state.brightness = self.value
 
             Label:
                 id: brightnessSliderLabel
@@ -76,7 +76,7 @@
                 height: dp(56)
                 opacity: 0
                 disabled: True
-                text: f"Screen Brightness: {app.brightness}"
+                text: f"Screen Brightness: {app.state.brightness}"
 
             Label:
 
@@ -142,7 +142,7 @@
                     font_size: "24sp"
                     size_hint_x: 1
                     color: 0, 0, 0, 1
-            
+
             BoxLayout:
                 id: graph_area
                 orientation: "horizontal"
@@ -169,7 +169,7 @@
                     label_options: {"color": (0, 0, 0, 1)}
                     tick_color: 0, 0, 0, 1
                     border_color: 0, 0, 0, 1
-                    
+
 
                 # legend + time drop down menu
                 BoxLayout:

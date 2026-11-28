@@ -141,3 +141,15 @@ def update_distance(speed_instant: DataTypes.Speed, time_interval: Q_):
     False if the write failed or the database connection was not open
     """
     return bc.update_distance(speed_instant, time_interval)
+
+def request_historical_abs(type: DBWriteable, time_from: float, time_to: float):
+    """Get one value within the absolute time range relative to Jan 1, 1970 (UNIX timestamp)
+    ## Parameters
+     - type: Type to query
+     - time_from: Lower bound UNIX timestamp
+     - time_to: Upper bound UNIX timestamp
+    ## Returns
+    A quantity of type
+    or None, if the value could not be retrieved
+    """
+    return bc.request_historical_abs(type, time_from, time_to)

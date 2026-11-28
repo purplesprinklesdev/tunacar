@@ -66,9 +66,9 @@
                 min: 1
                 max: 5
                 step: 1
-                value: app.brightness
+                value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.brightness = self.value
+                on_value: app.state.brightness = self.value
 
             Label:
                 id: brightnessSliderLabel
@@ -76,7 +76,7 @@
                 height: dp(56)
                 opacity: 0
                 disabled: True
-                text: f"Screen Brightness: {app.brightness}"
+                text: f"Screen Brightness: {app.state.brightness}"
 
             Label:
 
@@ -126,7 +126,7 @@
                     font_size: "24sp"
                     size_hint_x: 1
                     color: 0, 0, 0, 1
-            
+
             ScrollView:
                 do_scroll_x: False
                 do_scroll_y: True

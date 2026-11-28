@@ -164,21 +164,35 @@ class UCodeWidget(BoxLayout):
 class AlertsWidget(BoxLayout):
     # Alert Widgts bar on home Dashboard
     alert_count = NumericProperty(0)
-    
+    alert_text = StringProperty("No Alerts")
+
     green = [0.78, 0.93, 0.78, 1]
     yellow = [1, 0.95, 0.70, 1]
     red = [1, 0.78, 0.78, 1]
-    
+
     alerts_bg_color = ListProperty(green)
-    
+
     def on_alert_count(self, instance, alert_count):
         if alert_count == 0:
+            self.alert_text = 'No Alerts'
             self.alerts_bg_color = self.green
-        elif alert_count <= 3:
-            self.alerts_bg_color = self.yellow
         else:
-            self.alerts_bg_color = self.red
-    
+            alerts = api.get_alerts()
+            if alert_count == 1:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} Alert'
+            elif alert_count == 2:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and 1 more Alert'
+            else:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and {alert_count-1} more Alerts'
+
+            if alert_count <= 3:
+                self.alerts_bg_color = self.yellow
+            else:
+                self.alerts_bg_color = self.red
+
 
 class NotificationWidget(BoxLayout):
     # notif alerts on Alerts screen
@@ -187,26 +201,26 @@ class NotificationWidget(BoxLayout):
     value_text = StringProperty("")
     safe_range_text = StringProperty("")
     time_text = StringProperty("")
-    
+
     def set_alert(self, alert):
         name, units = ALERT_INFO[alert.data_type]
         self.metric = name
-        
+
         # alert.alert_type defines whether it's high or low from the safe range
         if alert.alert_type == AlertType.HIGH:
             self.status = "Too High"
         else:
             self.status = "Too Low"
-            
+
         self.value_text = format_quantity(alert.value, str(alert.value.units), units)
-        
+
         low, high = alert.safe_range
         low_text = format_quantity(low, str(low.units), units)
         high_text = format_quantity(high, str(high.units), units)
         self.safe_range_text = f"{low_text} to {high_text}"
-        
+
         self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
-        
+
 
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
@@ -235,7 +249,7 @@ class ThermometerWidget(BoxLayout):
         self.temperature_text = display_text or f"{self.temperature_c:.1f} °C"
 
         if self.temperature_c > 0:
-            self.liquid_color = [0.9, 0.1, 0.1, 1] 
+            self.liquid_color = [0.9, 0.1, 0.1, 1]
         elif self.temperature_c < 0:
             self.liquid_color = [0.1, 0.35, 0.9, 1]
         else:
@@ -1526,21 +1540,21 @@ class SettingsScreen(Screen):
     # TODO: Implement the turn_off method to control the device's power state
     def turn_off(self):
         pass
-    
+
 class AlertsScreen(CodeView):
-    
+
     def on_pre_enter(self, *args):
         super().on_pre_enter(*args)
         self.refresh_notifs()
-        
+
     def on_enter(self, *args):
         self.refresh_notifs()
         self._home_alerts_update_event = Clock.schedule_interval(self.refresh_notifs, 1)
-    
+
     def on_leave(self, *args):
         if hasattr(self, "_home_alerts_update_event"):
             self._home_alerts_update_event.cancel()
-            
+
     def refresh_notifs(self, dt=0):
         alerts = api.get_alerts() # call the list of available alerts atm!
         container = self.ids.alerts_list
@@ -1553,8 +1567,8 @@ class AlertsScreen(CodeView):
                 widget = NotificationWidget()
                 widget.set_alert(alert)
                 container.add_widget(widget)
-            
-    
+
+
 
 class TunaCar(App):
     brightness = NumericProperty(5)
@@ -1590,7 +1604,7 @@ class TunaCar(App):
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
         sm.add_widget(AlertsScreen(name='alerts'))
-    
+
         for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",
@@ -1664,7 +1678,7 @@ class TunaCar(App):
         self._db_update_event.cancel()
         self._dist_update_event.cancel()
         self._home_alerts_update_event.cancel()
-    
+
     def refresh_home_alerts(self, dt=0):
         home = self.root.get_screen("home").ids.alerts_widget
         home.alert_count = len(api.get_alerts())
@@ -1709,11 +1723,11 @@ class TunaCar(App):
         self._dist_update_event = Clock.schedule_interval(
             update_distance, DB_UPDATE_FREQUENCY.magnitude
         )
-        
+
         api.start_polling_alerts()
         # controls the refresh_home_alerts to REFRESH/UPDATE every second once TunaCar starts
         self._home_alerts_update_event = Clock.schedule_interval(self.refresh_home_alerts, 1)
-        
+
 
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:

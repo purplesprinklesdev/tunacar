@@ -430,6 +430,50 @@
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Speed shows the vehicle's reported speed and lets you review changes in speed over time.")
 
+<OdometerWidget>:
+    size_hint_y: None
+    height: dp(240)
+    id: odometer_widget
+    orientation: "vertical"
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        font_size: "24sp"
+        text: root.odometer
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Odometer"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Reads the car's odometer, displaying the estimated distance traveled")
+
 <DiagnosticsOverviewScreen>:
     BoxLayout:
         orientation: "horizontal"

@@ -74,6 +74,7 @@ METRIC_TO_US_UNITS = {
     "kilometer_per_hour": "mile_per_hour",
     "gram_per_second": "pound / minute",
     "meter_per_second ** 2": "foot / second ** 2",
+    "bar": "psi",
 }
 
 US_CUSTOMARY_NAME = 'US Customary'
@@ -678,6 +679,17 @@ class SteeringAndSuspensionWidget(BoxLayout):
         for category, codes in categories.items():
             self.steeringStat = "Systems Malfunctioning" if codes else "Systems OK"
 
+class TireWidget(BoxLayout):
+    text = StringProperty("")
+    tireStatus = StringProperty("Tire Pressures")
+
+class OdometerWidget(BoxLayout):
+    text = StringProperty("")
+    odometer = StringProperty("Odometer data unavailable")
+
+    def refresh_data(self, dt=0):
+        self.odometer = format_widget_reading("Odometer", DataTypes.Odometer())
+
 class PCodeView(LiveWidgetCodeView):
     widget_types = {
         "Fuel": FuelWidget,
@@ -685,7 +697,8 @@ class PCodeView(LiveWidgetCodeView):
         "Emissions": EmissionsWidget,
         "Transmission": TransmissionWidget,
         "DriveTrain": DriveTrainWidget,
-        "Speed": SpeedWidget
+        "Speed": SpeedWidget,
+        "Odometer": OdometerWidget
     }
 
 class DiagnosticsOverviewScreen(CodeView):
@@ -704,6 +717,7 @@ class DiagnosticsOverviewScreen(CodeView):
         "brakes": ("Chassis", "CCodes"),
         "stability": ("Chassis", "CCodes"),
         "steering": ("Chassis", "CCodes"),
+        "tires": ("Chassis", "CCodes"),
         "body_safety": ("Comfort", "BCodes"),
         "body_electronics": ("Comfort", "BCodes"),
         "network_faults": ("Network", "UCodes"),
@@ -776,6 +790,12 @@ class DiagnosticsOverviewScreen(CodeView):
             ("Relative throttle position", RelativeThrottlePos, "percent", "%"),
             ("Throttle Position B", ThrottlePosB, "percent", "%"),
             ("Throttle Actuator Control", ThrottleActuator, "percent", "%"),
+        ),
+        "tires": (
+            ("Front Left Pressure", DataTypes.TirePressureFL, "bar", "bar"),
+            ("Front Right Pressure", DataTypes.TirePressureFR, "bar", "bar"),
+            ("Rear Left Pressure", DataTypes.TirePressureRL, "bar", "bar"),
+            ("Rear Right Pressure", DataTypes.TirePressureRR, "bar", "bar"),
         ),
         "network_connectivity": (
             ("Control module voltage", ControlModuleVoltage, "volt", "V"),
@@ -1481,7 +1501,8 @@ class CCodeView(LiveWidgetCodeView):
     widget_types = {
         "Brake": BrakeWidget,
         "Stability and Traction": StabilityAndTractionWidget,
-        "Steering and Suspension": SteeringAndSuspensionWidget
+        "Steering and Suspension": SteeringAndSuspensionWidget,
+        "Tire Pressures": TireWidget
     }
 
 class BodySafetyWidget(BoxLayout):
@@ -1673,6 +1694,11 @@ class TunaCar(App):
                 "steering",
             ),
             (
+                "TireDiagnostics",
+                "Tire Pressures",
+                "tires",
+            ),
+            (
                 "BodySafetyDiagnostics",
                 "Safety Systems",
                 "body_safety",
@@ -1726,12 +1752,14 @@ class TunaCar(App):
                 "Emissions",
                 "Transmission",
                 "DriveTrain",
-                "Speed"
+                "Speed",
+                "Odometer"
             ),
             ids.chassis_settings_panel: (
                 "Brake",
                 "Stability and Traction",
                 "Steering and Suspension",
+                "Tire Pressures"
             ),
             ids.body_settings_panel: (
                 "Safety Systems",

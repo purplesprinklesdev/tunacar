@@ -11,8 +11,8 @@ from src.repository import BTRepository, DBRepository
 FUZZ_FACTOR_SCALE = 0.8
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable):
-    return BTRepository.query(data)
+def request_instant(data: OBDQueryable, force: bool):
+    return BTRepository.query(data, force)
 
 def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int, frequency: float):
     read_frequency = timescale.to("second").magnitude / resolution
@@ -56,8 +56,8 @@ def db_close():
 def db_create(type: DBWriteable):
     return DBRepository.db_create(type)
 
-def db_create_from_obd(type: QueryableAndWriteable):
-    if (t := request_instant(type)) is not None:
+def db_create_from_obd(type: QueryableAndWriteable, force: bool):
+    if (t := request_instant(type, force)) is not None:
         type.quantity = t
     else:
         return False

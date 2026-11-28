@@ -11,14 +11,16 @@ from src.data.DTCCommand import DTCCommand
 from src.data.UnitSystem import metric
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable):
+def request_instant(data: OBDQueryable, force: bool = False):
     """Request the instantaneous value of this data point from the repository
     ## Parameters
      - data: The data type to request
+     - force: If False, (default), do nothing and return None if command is not on
+     the approved commands list. If True, skip this check. Set to True for custom commands
     ## Returns
     The current value of data as a pint Quantity
     """
-    return bc.request_instant(data)
+    return bc.request_instant(data, force)
 
 def request_safe_range(data: Alertable) -> tuple[pint.Quantity, pint.Quantity]:
     """Get the configured safe range for this alertable data point."""

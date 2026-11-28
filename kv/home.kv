@@ -250,7 +250,7 @@
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Network covers communication and connectivity between the car's electronic control modules, including reported network faults and adapter status.")
 
-<AlertsWidget@BoxLayout>:
+<AlertsWidget>:
     size_hint_y: None
     height: dp(70)
     orientation: "horizontal"
@@ -258,14 +258,14 @@
 
     canvas.before:
         Color:
-            rgba: 0.7, 0.7, 0.7, 1
+            rgba: root.alerts_bg_color
         RoundedRectangle:
             pos: self.pos
             size: self.size
             radius: [dp(12)]
 
     Button:
-        text: "There are 0 Alerts"
+        text: "There is 1 Alert" if root.alert_count == 1 else f"There are {root.alert_count} Alerts"
         font_size: "18sp"
         color: 0, 0, 0, 1
         background_normal: ""
@@ -284,7 +284,8 @@
         background_normal: ""
         background_down: ""
         background_color: 0, 0, 0, 0
-        on_release: app.show_widget_info("?")
+        on_release:
+            app.show_widget_info("Alerts appear when a reading leaves its safe range. Each notification will have more information about valid safe ranges.")
 
         canvas.before:
             Color:
@@ -397,11 +398,10 @@
                 color: 0, 0, 0, 1
 
             AlertsWidget:
+                id: alerts_widget
                 canvas.after:
                     Color:
                         rgba: 0, 0, 0, 1
-                    # Drawn 9dp below the widget, inside the parent's dp(16) spacing,
-                    # so the 2dp line sits centered in the gap (7dp above, 7dp below).
                     Rectangle:
                         pos: self.x, self.y - dp(9)
                         size: self.width, dp(2)

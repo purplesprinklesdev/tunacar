@@ -140,15 +140,12 @@
                     height: self.minimum_height
                     spacing: dp(12)
 
-                    NotificationWidget:
-                        text: "Alert 1"
-
-<NotificationWidget@BoxLayout>:
-    text: ""
+<NotificationWidget>:
     size_hint_y: None
-    height: dp(70)
+    height: dp(100)
     orientation: "horizontal"
     padding: dp(16), 0, 0, 0
+    spacing: dp(12)
 
     canvas.before:
         Color:
@@ -158,13 +155,37 @@
             size: self.size
             radius: [dp(12)]
 
-    Label:
-        text: root.text
-        font_size: "18sp"
-        color: 0, 0, 0, 1
-        text_size: self.size
-        halign: "left"
-        valign: "middle"
+    BoxLayout:
+        orientation: "vertical"
+        padding: 0, dp(10)
+
+        Label:
+            text: f"{root.metric}: {root.status}"
+            bold: True
+            font_size: "18sp"
+            color: 0, 0, 0, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
+
+        Label:
+            text: f"Current: {root.value_text}     Safe range: {root.safe_range_text}"
+            font_size: "15sp"
+            color: 0, 0, 0, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
+
+        Label:
+            text: f"Detected at {root.time_text}"
+            font_size: "14sp"
+            color: 0.25, 0.25, 0.25, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
 
     Button:
         text: "?"
@@ -173,7 +194,8 @@
         background_normal: ""
         background_down: ""
         background_color: 0, 0, 0, 0
-        on_release: app.show_widget_info("?")
+        on_release:
+            app.show_widget_info(f"{root.metric}\n\nSafe range: {root.safe_range_text}\nCurrent reading: {root.value_text} ({root.status})\n\nThis alert clears automatically once the reading is back inside the safe range.")
 
         canvas.before:
             Color:

@@ -27,6 +27,7 @@ from kivy.properties import (
     StringProperty,
 )
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.modalview import ModalView
@@ -36,6 +37,7 @@ from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
+from src.data.Alert import AlertType
 from src.data import DataTypes
 from src.data.DataTypes import (
     MAF,
@@ -50,6 +52,7 @@ from src.data.DataTypes import (
     EvaporativePurge,
     FuelLevel,
     LongFuelTrim1,
+    OilTemp,
     RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
@@ -157,6 +160,53 @@ class BCodeWidget(BoxLayout):
 
 class UCodeWidget(BoxLayout):
     text = StringProperty("")
+
+class AlertsWidget(BoxLayout):
+    # Alert Widgts bar on home Dashboard
+    alert_count = NumericProperty(0)
+    
+    green = [0.78, 0.93, 0.78, 1]
+    yellow = [1, 0.95, 0.70, 1]
+    red = [1, 0.78, 0.78, 1]
+    
+    alerts_bg_color = ListProperty(green)
+    
+    def on_alert_count(self, instance, alert_count):
+        if alert_count == 0:
+            self.alerts_bg_color = self.green
+        elif alert_count <= 3:
+            self.alerts_bg_color = self.yellow
+        else:
+            self.alerts_bg_color = self.red
+    
+
+class NotificationWidget(BoxLayout):
+    # notif alerts on Alerts screen
+    metric = StringProperty("")
+    status = StringProperty("")
+    value_text = StringProperty("")
+    safe_range_text = StringProperty("")
+    time_text = StringProperty("")
+    
+    def set_alert(self, alert):
+        name, units = ALERT_INFO[alert.data_type]
+        self.metric = name
+        
+        # alert.alert_type defines whether it's high or low from the safe range
+        if alert.alert_type == AlertType.HIGH:
+            self.status = "Too High"
+        else:
+            self.status = "Too Low"
+            
+        self.value_text = format_quantity(alert.value, str(alert.value.units), units)
+        
+        low, high = alert.safe_range
+        low_text = format_quantity(low, str(low.units), units)
+        high_text = format_quantity(high, str(high.units), units)
+        self.safe_range_text = f"{low_text} to {high_text}"
+        
+        self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
+        
 
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
@@ -322,6 +372,16 @@ DIAL_GAUGE_SPECS = {
 }
 
 
+ALERT_INFO = {
+    RPM: ("RPM", "rpm"),
+    EngineLoad: ("Engine Load", "%"),
+    CoolantTemp: ("Coolant Temperature", "°C"),
+    FuelLevel: ("Fuel Level", "%"),
+    OilTemp: ("Oil Temperature", "°C")
+}
+
+
+
 def update_dial_gauge(gauge, data_type, quantity):
     title, unit, unit_label, minimum, maximum, precision = (
         DIAL_GAUGE_SPECS[data_type]
@@ -339,7 +399,6 @@ def update_dial_gauge(gauge, data_type, quantity):
         quantity.to(display_unit).magnitude if quantity is not None else None
     )
     gauge.set_reading(value)
-
 
 class WidgetInfoPopup(ModalView):
     text = StringProperty("")
@@ -1469,7 +1528,32 @@ class SettingsScreen(Screen):
         pass
     
 class AlertsScreen(CodeView):
-    pass
+    
+    def on_pre_enter(self, *args):
+        super().on_pre_enter(*args)
+        self.refresh_notifs()
+        
+    def on_enter(self, *args):
+        self.refresh_notifs()
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_notifs, 1)
+    
+    def on_leave(self, *args):
+        if hasattr(self, "_home_alerts_update_event"):
+            self._home_alerts_update_event.cancel()
+            
+    def refresh_notifs(self, dt=0):
+        alerts = api.get_alerts() # call the list of available alerts atm!
+        container = self.ids.alerts_list
+        container.clear_widgets() # remove all current notifs
+        if not alerts:
+            no_alerts_label = Label(text="No active alerts :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(no_alerts_label)
+        else:
+            for alert in alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+            
     
 
 class TunaCar(App):
@@ -1574,10 +1658,16 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
+        api.stop_polling_alerts()
         api.bt_close()
         api.db_close()
         self._db_update_event.cancel()
         self._dist_update_event.cancel()
+        self._home_alerts_update_event.cancel()
+    
+    def refresh_home_alerts(self, dt=0):
+        home = self.root.get_screen("home").ids.alerts_widget
+        home.alert_count = len(api.get_alerts())
 
     def on_start(self):
         # grabs all ids from settings for each tab
@@ -1619,6 +1709,11 @@ class TunaCar(App):
         self._dist_update_event = Clock.schedule_interval(
             update_distance, DB_UPDATE_FREQUENCY.magnitude
         )
+        
+        api.start_polling_alerts()
+        # controls the refresh_home_alerts to REFRESH/UPDATE every second once TunaCar starts
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_home_alerts, 1)
+        
 
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:

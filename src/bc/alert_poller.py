@@ -9,22 +9,12 @@ from src.data.Alert import Alert, AlertType
 from src.data.DataTypes import ALERTABLE_DATA_TYPES, Alertable
 from src.data.UnitSystem import metric
 
-# EDIT: Removed `import sched`. The poller used to queue its job with
-# sched.scheduler.enter(), but nothing ever called scheduler.run(), so the job
-# never executed and get_alerts() always returned []. Polling now runs on a
-# background thread instead (see start() / _run_loop() below).
-
 
 class AlertPoller:
     def __init__(self, frequency):
         if not frequency > 0:
             raise ValueError("frequency must be greater than zero")
         self.frequency = frequency
-        # EDIT: Replaced the sched.scheduler and its queued event with a worker
-        # thread plus a stop Event. scheduler.run() blocks the thread that calls
-        # it, so running it on Kivy's main thread would freeze the UI. A daemon
-        # thread polls in the background, and the Event lets stop() wake it up
-        # straight away instead of waiting for the current sleep to finish.
         self._thread: Thread | None = None
         self._stop_event = Event()
         self.last_poll_timestamp = None
@@ -44,16 +34,9 @@ class AlertPoller:
             return list(self._alerts.values())
 
     def is_running(self):
-        # EDIT: Running now means "the worker thread is alive" instead of
-        # "an event is queued on the scheduler".
         return self._thread is not None and self._thread.is_alive()
 
     def start(self):
-        # EDIT: start() now launches the worker thread that actually runs the
-        # polling loop. Before, it only queued an event that never ran.
-        # Each run gets a fresh Event. If an old thread is still finishing a
-        # poll after stop(), it keeps its own (already set) Event and exits,
-        # instead of being revived by this new run.
         if self.is_running():
             return
         self._stop_event = Event()
@@ -66,9 +49,6 @@ class AlertPoller:
         self._thread.start()
 
     def stop(self):
-        # EDIT: stop() now signals the worker thread to exit, replacing
-        # scheduler.cancel(). It doesn't join() the thread, so the caller (the
-        # UI thread) never blocks waiting on an in-progress OBD query.
         if self._thread is None:
             return
         self._stop_event.set()
@@ -104,15 +84,7 @@ class AlertPoller:
             )
 
     def _run_loop(self, stop_event: Event):
-        # EDIT: Replaces _run_job(), which re-queued itself on the scheduler.
-        # stop_event.wait(frequency) sleeps for one interval, but returns True
-        # right away when stop() is called, which ends the loop. As before, the
-        # first poll happens one interval after start().
         while not stop_event.wait(self.frequency):
-            # EDIT: Catch errors from a single poll. On a background thread, an
-            # uncaught exception (e.g. a bad OBD response or unit conversion)
-            # would silently kill the thread and alerts would stop updating for
-            # the rest of the session. Now it's printed and the next poll still runs.
             try:
                 self.poll_once()
             except Exception:

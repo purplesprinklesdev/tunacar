@@ -1,11 +1,11 @@
-import sched
 import time
+import traceback
 from datetime import datetime, timezone
-from threading import Lock
+from threading import Event, Lock, Thread
 
 from src import defaults
 from src.bc import bc
-from src.data.Alert import Alert, AlertType
+from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data.DataTypes import ALERTABLE_DATA_TYPES, Alertable
 from src.data.UnitSystem import metric
 
@@ -15,8 +15,8 @@ class AlertPoller:
         if not frequency > 0:
             raise ValueError("frequency must be greater than zero")
         self.frequency = frequency
-        self._scheduler = sched.scheduler(time.time, time.sleep)
-        self._event = None
+        self._thread: Thread | None = None
+        self._stop_event = Event()
         self.last_poll_timestamp = None
         self._alerts: dict[type[Alertable], Alert] = {}
         self._alerts_lock = Lock()
@@ -34,15 +34,25 @@ class AlertPoller:
             return list(self._alerts.values())
 
     def is_running(self):
-        return self._event is not None
+        return self._thread is not None and self._thread.is_alive()
 
     def start(self):
-        self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
+        if self.is_running():
+            return
+        self._stop_event = Event()
+        self._thread = Thread(
+            target=self._run_loop,
+            args=(self._stop_event,),
+            name="AlertPoller",
+            daemon=True,  # don't keep the app process alive on exit
+        )
+        self._thread.start()
 
     def stop(self):
-        if self._event is not None:
-            self._scheduler.cancel(self._event)
-            self._event = None
+        if self._thread is None:
+            return
+        self._stop_event.set()
+        self._thread = None
 
     def poll_once(self):
         for data_type in ALERTABLE_DATA_TYPES:
@@ -67,17 +77,21 @@ class AlertPoller:
                 Alert(
                     data_type=data_type,
                     alert_type=alert_type,
+                    criticality=AlertCriticality.CRITICAL,
                     value=value,
                     safe_range=(safe_min, safe_max),
                     timestamp=datetime.now(timezone.utc),
                 )
             )
 
-    def _run_job(self):
-        self.poll_once()
-        self.last_poll_timestamp = time.time()
-        if self._event is not None:
-            self._event = self._scheduler.enter(self.frequency, 1, self._run_job)
+    def _run_loop(self, stop_event: Event):
+        while not stop_event.wait(self.frequency):
+            try:
+                self.poll_once()
+            except Exception:
+                print("WARNING: alert poll failed")
+                traceback.print_exc()
+            self.last_poll_timestamp = time.time()
 
 _alert_poller = None
 _alert_poller_lock = Lock()

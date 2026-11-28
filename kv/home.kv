@@ -71,7 +71,7 @@
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -104,7 +104,7 @@
     size_hint_y: None
     height: dp(240)
     orientation: "vertical"
-    
+
     canvas.after:
         Color:
             rgba: 0.7, 0.7, 0.7, 1
@@ -122,7 +122,7 @@
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -154,7 +154,7 @@
     size_hint_y: None
     height: dp(240)
     orientation: "vertical"
-    
+
     canvas.after:
         Color:
             rgba: 0.7, 0.7, 0.7, 1
@@ -172,7 +172,7 @@
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -204,7 +204,7 @@
     size_hint_y: None
     height: dp(240)
     orientation: "vertical"
-    
+
     canvas.after:
         Color:
             rgba: 0.7, 0.7, 0.7, 1
@@ -222,7 +222,7 @@
         size_hint_y: None
         height: dp(40)
         orientation: "horizontal"
-        
+
         canvas.before:
             Color:
                 rgba: 0.7, 0.7, 0.7, 1
@@ -249,6 +249,50 @@
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Network covers communication and connectivity between the car's electronic control modules, including reported network faults and adapter status.")
+
+<AlertsWidget>:
+    size_hint_y: None
+    height: dp(70)
+    orientation: "horizontal"
+    padding: dp(16), 0, 0, 0
+
+    canvas.before:
+        Color:
+            rgba: root.alerts_bg_color
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(12)]
+
+    Button:
+        text: root.alert_text
+        font_size: "18sp"
+        color: 0, 0, 0, 1
+        background_normal: ""
+        background_color: 0, 0, 0, 0
+        text_size: self.size
+        halign: "left"
+        valign: "middle"
+        on_release:
+            app.root.transition.direction = "up"
+            app.root.current = "alerts"
+
+    Button:
+        text: "?"
+        size_hint_x: None
+        width: self.height
+        background_normal: ""
+        background_down: ""
+        background_color: 0, 0, 0, 0
+        on_release:
+            app.show_widget_info("Alerts appear when a reading leaves its safe range. Each notification will have more information about valid safe ranges.")
+
+        canvas.before:
+            Color:
+                rgba: 0.47, 0.69, 0.83, 1
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size
 
 <HomeScreen>:
     BoxLayout:
@@ -350,9 +394,18 @@
                 text: "Dashboard"
                 font_size: "24sp"
                 size_hint_y: None
-                height: dp(6)
+                height: dp(30)
                 color: 0, 0, 0, 1
-            
+
+            AlertsWidget:
+                id: alerts_widget
+                canvas.after:
+                    Color:
+                        rgba: 0, 0, 0, 1
+                    Rectangle:
+                        pos: self.x, self.y - dp(9)
+                        size: self.width, dp(2)
+
             ScrollView:
                 do_scroll_x: False
                 do_scroll_y: True

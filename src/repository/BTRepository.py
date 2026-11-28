@@ -1,4 +1,6 @@
 
+from threading import Lock
+
 import obd
 
 from src import defaults
@@ -7,6 +9,9 @@ from src.data.DTCCommand import DTCCommand
 
 _con = None
 
+# Use a lock around every use of the OBD connection.
+_con_lock = Lock()
+
 def query(data: OBDQueryable):
     response = get_raw_response(data.command)
     if response is None or response.is_null():
@@ -14,26 +19,28 @@ def query(data: OBDQueryable):
     return response.value
 
 def query_dtc(command: DTCCommand):
-    if bt_connection_status():
-        match command:
-            case DTCCommand.GET_DTC:
-                response = _con.query(obd.commands.GET_DTC)
-                if response.is_null():
-                    return None
-                return response.value
-            case DTCCommand.CLEAR_DTC:
-                response = _con.query(obd.commands.CLEAR_DTC)
-                if response.is_null():
-                    return None
-                return response.value
-    else:
-        return None
+    with _con_lock:
+        if bt_connection_status():
+            match command:
+                case DTCCommand.GET_DTC:
+                    response = _con.query(obd.commands.GET_DTC)
+                    if response.is_null():
+                        return None
+                    return response.value
+                case DTCCommand.CLEAR_DTC:
+                    response = _con.query(obd.commands.CLEAR_DTC)
+                    if response.is_null():
+                        return None
+                    return response.value
+        else:
+            return None
 
 def get_raw_response(command: obd.OBDCommand):
-    if bt_connection_status():
-        return _con.query(command)
-    else:
-        return None
+    with _con_lock:
+        if bt_connection_status():
+            return _con.query(command)
+        else:
+            return None
 
 def bt_connection_status():
     if _con is None:
@@ -42,21 +49,23 @@ def bt_connection_status():
 
 def bt_open(debug: bool, port: int):
     global _con
-    if bt_connection_status():
-        return False
-    else:
-        if debug:
-            socket = f"socket://127.0.0.1:{port}"
-            _con = obd.OBD(socket, baudrate=defaults.DEBUG_BAUDRATE)
+    with _con_lock:
+        if bt_connection_status():
+            return False
         else:
-            _con = obd.OBD()
-        return bt_connection_status()
+            if debug:
+                socket = f"socket://127.0.0.1:{port}"
+                _con = obd.OBD(socket, baudrate=defaults.DEBUG_BAUDRATE)
+            else:
+                _con = obd.OBD()
+            return bt_connection_status()
 
 def bt_close():
     global _con
-    if bt_connection_status():
-        _con.close()
-        _con = None
-        return True
-    else:
-        return False
+    with _con_lock:
+        if bt_connection_status():
+            _con.close()
+            _con = None
+            return True
+        else:
+            return False

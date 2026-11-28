@@ -5,7 +5,7 @@ from threading import Event, Lock, Thread
 
 from src import defaults
 from src.bc import bc
-from src.data.Alert import Alert, AlertType
+from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data.DataTypes import ALERTABLE_DATA_TYPES, Alertable
 from src.data.UnitSystem import metric
 
@@ -77,6 +77,7 @@ class AlertPoller:
                 Alert(
                     data_type=data_type,
                     alert_type=alert_type,
+                    criticality=AlertCriticality.CRITICAL,
                     value=value,
                     safe_range=(safe_min, safe_max),
                     timestamp=datetime.now(timezone.utc),

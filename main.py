@@ -206,20 +206,22 @@ class NotificationWidget(BoxLayout):
         name, units = ALERT_INFO[alert.data_type]
         self.metric = name
 
-        # alert.alert_type defines whether it's high or low from the safe range
-        if alert.alert_type == AlertType.HIGH:
-            self.status = "Dangerously High"
-        else:
-            self.status = "Dangerously Low"
+        if alert.safe_range is not None:
+            if alert.value < alert.safe_range[0]:
+                self.status = 'Dangerously Low'
+            elif alert.value > alert.safe_range[1]:
+                self.status = 'Dangerously High'
 
-        self.value_text = format_quantity(alert.value, str(alert.value.units), units)
+            low, high = alert.safe_range
+            low_text = format_quantity(low, str(low.units), units)
+            high_text = format_quantity(high, str(high.units), units)
+            self.safe_range_text = f"{low_text} to {high_text}"
 
-        low, high = alert.safe_range
-        low_text = format_quantity(low, str(low.units), units)
-        high_text = format_quantity(high, str(high.units), units)
-        self.safe_range_text = f"{low_text} to {high_text}"
+        if alert.value is not None:
+            self.value_text = format_quantity(alert.value, str(alert.value.units), units)
 
-        self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
+        if alert.timestamp is not None:
+            self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
 
 
 class ThermometerWidget(BoxLayout):

@@ -12,7 +12,7 @@ Config.set('graphics', 'height', '480')
 import json
 import os
 import tempfile
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -39,7 +39,7 @@ from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
-from src.data.Alert import AlertType
+from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data import DataTypes
 from src.data.DataTypes import (
     MAF,
@@ -103,22 +103,16 @@ def to_user_preferred_units(q):
 def format_quantity(q):
     return f"{to_user_preferred_units(q):.1f~P}"
 
-PARTS_LIST = [
+MAINTAINABLE_PARTS_LIST = [
     DataTypes.EngineOil(),
     DataTypes.TireRotation(),
     DataTypes.Battery(),
     DataTypes.TestMaintainablePart(),
 ]
-PART_NAMES_LIST = [
-    DataTypes.EngineOil().name,
-    DataTypes.TireRotation().name,
-    DataTypes.Battery().name,
-    DataTypes.TestMaintainablePart().name,
-]
 
 class MaintenanceStore:
-    def __init__(self, parts=PART_NAMES_LIST):
-        self._data = {p: None for p in parts}
+    def __init__(self, parts=MAINTAINABLE_PARTS_LIST):
+        self._data = {p.name: None for p in parts}
         self.on_change = None
 
     def from_json(self, list):
@@ -212,7 +206,9 @@ class AlertsWidget(BoxLayout):
             self.alert_text = 'No Alerts'
             self.alerts_bg_color = self.green
         else:
+            app = App.get_running_app()
             alerts = api.get_alerts()
+            alerts += app.state.maintenance_alerts
             if alert_count == 1:
                 name, _ = ALERT_INFO[alerts[0].data_type]
                 self.alert_text = f'{name} Alert'
@@ -426,7 +422,11 @@ ALERT_INFO = {
     EngineLoad: ("Engine Load", "%"),
     CoolantTemp: ("Coolant Temperature", "°C"),
     FuelLevel: ("Fuel Level", "%"),
-    OilTemp: ("Oil Temperature", "°C")
+    OilTemp: ("Oil Temperature", "°C"),
+    DataTypes.EngineOil: ("Oil Change Due", ""),
+    DataTypes.TireRotation: ("Tire Rotation Due", ""),
+    DataTypes.Battery: ("Battery Inspection Due", ""),
+    DataTypes.TestMaintainablePart: ("TestMaintainablePart Inspection Due", ""),
 }
 
 def update_dial_gauge(gauge, data_type, quantity):
@@ -539,7 +539,7 @@ def check_maintainables():
     app = App.get_running_app()
     maintenance_items = app.state.maintenance_store.items()
     for part, ts in maintenance_items:
-        part_type = next(filter(lambda x: x.name == part, PARTS_LIST), None)
+        part_type = next(filter(lambda x: x.name == part, MAINTAINABLE_PARTS_LIST), None)
         if part_type is None:
             continue
 
@@ -556,13 +556,39 @@ def check_maintainables():
 
         dist_diff = current_dist - recorded_dist
         if dist_diff > part_type.dist_threshold:
-            maintenance_alert(part_type)
+            add_maintenance_alert(part_type)
+        else:
+            remove_maintenance_alert(part_type)
 
-def maintenance_alert(part_type):
-    # TODO: replace print with notification
-    # TODO: this is called every DB_UPDATE_FREQUENCY,
-    # so check that there isn't already an active alert.
-    print(f"Do maintenance: {part_type.name}")
+def add_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) < 1:
+        # this alert does not already exist
+        alert = Alert(
+            data_type=part_type.__class__,
+            alert_type=None,
+            criticality=AlertCriticality.NONCRITICAL,
+            value=None,
+            safe_range=None,
+            timestamp=datetime.now(timezone.utc),
+        )
+        app.state.maintenance_alerts.append(alert)
+
+def remove_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) > 0:
+        # this alert does exist
+        app.state.maintenance_alerts.remove(existing_alert[0])
 
 TS_FORMAT = "%Y-%m-%d %H:%M"
 
@@ -1645,6 +1671,13 @@ class AlertsScreen(CodeView):
 
     def refresh_notifs(self, dt=0):
         alerts = api.get_alerts() # call the list of available alerts atm!
+
+        app = App.get_running_app()
+        if app is None:
+            maintenance_alerts = []
+        else:
+            maintenance_alerts = app.state.maintenance_alerts
+
         container = self.ids.alerts_list
         container.clear_widgets() # remove all current notifs
         if not alerts:
@@ -1652,6 +1685,10 @@ class AlertsScreen(CodeView):
             container.add_widget(no_alerts_label)
         else:
             for alert in alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+            for alert in maintenance_alerts:
                 widget = NotificationWidget()
                 widget.set_alert(alert)
                 container.add_widget(widget)
@@ -1667,6 +1704,7 @@ class AppState(EventDispatcher):
         super().__init__(**kwargs)
         self.path = path
         self.maintenance_store = MaintenanceStore()
+        self.maintenance_alerts = []
         self._load()
         # Bind AFTER loading so loading doesn't trigger saves
         self.bind(**{name: self._on_change for name in self._PERSISTED})
@@ -1814,6 +1852,9 @@ class TunaCar(App):
     def refresh_home_alerts(self, dt=0):
         home = self.root.get_screen("home").ids.alerts_widget
         home.alert_count = len(api.get_alerts())
+        app = App.get_running_app()
+        if app is not None:
+            home.alert_count += len(app.state.maintenance_alerts)
 
     def on_start(self):
         # grabs all ids from settings for each tab

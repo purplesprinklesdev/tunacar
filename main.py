@@ -2,7 +2,6 @@
 import sys
 import time
 import subprocess
-import random # remove when we get actual data
 import math
 from kivy.config import Config
 Config.set('graphics', 'resizable', '0')
@@ -10,14 +9,17 @@ Config.set('graphics', 'width', '800')
 Config.set('graphics', 'height', '480')
 # from turtle import width
 # connecting to backend!
+import json
 import os
-from datetime import date, datetime, timedelta
+import tempfile
+from datetime import date, datetime, timedelta, timezone
 
 from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
-from kivy.lang import Builder
+from kivy.event import EventDispatcher
 from kivy.graphics import Color, Ellipse, Line
+from kivy.lang import Builder
 from kivy.metrics import dp
 from kivy.properties import (
     BooleanProperty,
@@ -27,6 +29,7 @@ from kivy.properties import (
     StringProperty,
 )
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.modalview import ModalView
@@ -36,6 +39,7 @@ from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
+from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data import DataTypes
 from src.data.DataTypes import (
     MAF,
@@ -45,11 +49,13 @@ from src.data.DataTypes import (
     CommandedEGR,
     ControlModuleVoltage,
     CoolantTemp,
+    Distance,
     EGRError,
     EngineLoad,
     EvaporativePurge,
     FuelLevel,
     LongFuelTrim1,
+    OilTemp,
     RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
@@ -65,12 +71,16 @@ KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
 ICON_DIR = os.path.join(KV_DIR, "images")
 Q_ = metric.Quantity
 
-US_UNITS = {
-    "degree_Celsius": ("degree_Fahrenheit", "°F"),
-    "kilometer / hour": ("mile / hour", "mph"),
-    "gram / second": ("pound / minute", "lb/min"),
-    "meter / second ** 2": ("foot / second ** 2", "ft/s²"),
+METRIC_TO_US_UNITS = {
+    "degree_Celsius": "degree_Fahrenheit",
+    "kilometer": "mile",
+    "kilometer_per_hour": "mile_per_hour",
+    "gram_per_second": "pound / minute",
+    "meter_per_second ** 2": "foot / second ** 2",
 }
+
+US_CUSTOMARY_NAME = 'US Customary'
+METRIC_NAME = 'Metric'
 
 DB_UPDATE_FREQUENCY = Q_(5, 'sec')
 DB_UPDATE_DATA_TYPES = [
@@ -84,25 +94,44 @@ emulator = None
 debug = defaults.DEBUG_MODE
 emu_port = defaults.DEBUG_PORT
 
-
-def get_display_unit(unit, unit_label):
+def to_user_preferred_units(q):
     app = App.get_running_app()
-    if app is not None and app.preferred_units == "US Customary":
-        return US_UNITS.get(unit, (unit, unit_label))
-    return unit, unit_label
+    if app is not None and app.state.preferred_units == US_CUSTOMARY_NAME and q.units is not None and str(q.units) in METRIC_TO_US_UNITS:
+        return q.to(METRIC_TO_US_UNITS.get(str(q.units)))
+    return q
 
+def format_quantity(q):
+    return f"{to_user_preferred_units(q):.1f~P}"
 
-def format_quantity(quantity, unit, unit_label):
-    display_unit, display_label = get_display_unit(unit, unit_label)
-    return f"{quantity.to(display_unit).magnitude:.1f} {display_label}"
+MAINTAINABLE_PARTS_LIST = [
+    DataTypes.EngineOil(),
+    DataTypes.TireRotation(),
+    DataTypes.Battery(),
+    DataTypes.TestMaintainablePart(),
+]
 
+class MaintenanceStore:
+    def __init__(self, parts=MAINTAINABLE_PARTS_LIST):
+        self._data = {p.name: None for p in parts}
+        self.on_change = None
 
-def format_obd_reading(data_type, unit, unit_label):
-    quantity = api.request_instant(data_type())
-    if quantity is None:
-        return "Unavailable"
-    return format_quantity(quantity, unit, unit_label)
+    def from_json(self, list):
+        for part, ts in list.items():
+            if part in self._data and ts:
+                self._data[part] = datetime.fromisoformat(ts)
 
+    def to_json(self):
+        return {p: (t.isoformat() if t else None) for p, t in self._data.items()}
+
+    def items(self):
+        return list(self._data.items())
+
+    def record(self, part_name):
+        now = datetime.now().replace(microsecond=0)
+        self._data[part_name] = now
+        if self.on_change:
+            self.on_change()
+        return now
 
 class SettingRow(BoxLayout):
     title = StringProperty("")
@@ -158,6 +187,75 @@ class BCodeWidget(BoxLayout):
 class UCodeWidget(BoxLayout):
     text = StringProperty("")
 
+class MaintenanceWidget(BoxLayout):
+    text = StringProperty("")
+
+class DTCWidget(BoxLayout):
+    text = StringProperty("")
+
+class AlertsWidget(BoxLayout):
+    # Alert Widgts bar on home Dashboard
+    alert_count = NumericProperty(0)
+    alert_text = StringProperty("No Alerts")
+
+    green = [0.78, 0.93, 0.78, 1]
+    yellow = [1, 0.95, 0.70, 1]
+    red = [1, 0.78, 0.78, 1]
+
+    alerts_bg_color = ListProperty(green)
+
+    def on_alert_count(self, instance, alert_count):
+        if alert_count == 0:
+            self.alert_text = 'No Alerts'
+            self.alerts_bg_color = self.green
+        else:
+            app = App.get_running_app()
+            alerts = api.get_alerts()
+            alerts += app.state.maintenance_alerts
+            if alert_count == 1:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} Alert'
+            elif alert_count == 2:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and 1 more Alert'
+            else:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and {alert_count-1} more Alerts'
+
+            if alert_count <= 3:
+                self.alerts_bg_color = self.yellow
+            else:
+                self.alerts_bg_color = self.red
+
+class NotificationWidget(BoxLayout):
+    # notif alerts on Alerts screen
+    metric = StringProperty("")
+    status = StringProperty("")
+    value_text = StringProperty("")
+    safe_range_text = StringProperty("")
+    time_text = StringProperty("")
+
+    def set_alert(self, alert):
+        name, _ = ALERT_INFO[alert.data_type]
+        self.metric = name
+
+        if alert.safe_range is not None:
+            if alert.value < alert.safe_range[0]:
+                self.status = 'Dangerously Low'
+            elif alert.value > alert.safe_range[1]:
+                self.status = 'Dangerously High'
+
+            low, high = alert.safe_range
+            low_text = format_quantity(low)
+            high_text = format_quantity(high)
+            self.safe_range_text = f"{low_text} to {high_text}"
+
+        if alert.value is not None:
+            self.value_text = format_quantity(alert.value)
+
+        if alert.timestamp is not None:
+            self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
+
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
     minimum_c = NumericProperty(-40)
@@ -185,7 +283,7 @@ class ThermometerWidget(BoxLayout):
         self.temperature_text = display_text or f"{self.temperature_c:.1f} °C"
 
         if self.temperature_c > 0:
-            self.liquid_color = [0.9, 0.1, 0.1, 1] 
+            self.liquid_color = [0.9, 0.1, 0.1, 1]
         elif self.temperature_c < 0:
             self.liquid_color = [0.1, 0.35, 0.9, 1]
         else:
@@ -267,9 +365,9 @@ class DialGaugeWidget(BoxLayout):
             ))
         self._face_outline.points = outline_points
 
-        sweep_start = 225
+        sweep_start = 315
         sweep_degrees = 270
-        arc_radius = radius * 0.78
+        arc_radius = radius * 0.96
         arc_points = []
         for index in range(65):
             angle = math.radians(sweep_start + sweep_degrees * index / 64)
@@ -297,7 +395,7 @@ class DialGaugeWidget(BoxLayout):
             )
         self.needle_fraction = max(0, min(1, fraction))
         needle_angle = math.radians(
-            sweep_start + sweep_degrees * self.needle_fraction
+            sweep_start + sweep_degrees - sweep_degrees * self.needle_fraction
         )
         needle_radius = radius * 0.68
         self._needle.points = [
@@ -316,30 +414,43 @@ class DialGaugeWidget(BoxLayout):
 
 DIAL_GAUGE_SPECS = {
     RPM: ("Engine speed", "rpm", "rpm", 0, 6000, 0),
-    Speed: ("Speed", "kilometer / hour", "km/h", 0, 240, 0),
+    Speed: ("Speed", "kilometer / hour", "kph", 0, 240, 0),
     FuelLevel: ("Fuel level", "percent", "%", 0, 100, 0),
     ControlModuleVoltage: ("Module voltage", "volt", "V", 0, 18, 1),
 }
 
 
+ALERT_INFO = {
+    RPM: ("RPM", "rpm"),
+    EngineLoad: ("Engine Load", "%"),
+    CoolantTemp: ("Coolant Temperature", "°C"),
+    FuelLevel: ("Fuel Level", "%"),
+    OilTemp: ("Oil Temperature", "°C"),
+    DataTypes.EngineOil: ("Oil Change Due", ""),
+    DataTypes.TireRotation: ("Tire Rotation Due", ""),
+    DataTypes.Battery: ("Battery Inspection Due", ""),
+    DataTypes.TestMaintainablePart: ("TestMaintainablePart Inspection Due", ""),
+}
+
 def update_dial_gauge(gauge, data_type, quantity):
     title, unit, unit_label, minimum, maximum, precision = (
         DIAL_GAUGE_SPECS[data_type]
     )
-    display_unit, display_label = get_display_unit(unit, unit_label)
-    if data_type is Speed and display_unit == "mile / hour":
+    app = App.get_running_app()
+    if data_type is Speed and app.state.preferred_units == US_CUSTOMARY_NAME:
+        unit = 'mile / hour'
+        unit_label = 'mph'
         maximum = 150
 
     gauge.title = title
-    gauge.unit = display_label
+    gauge.unit = unit_label
     gauge.min_value = minimum
     gauge.max_value = maximum
     gauge.precision = precision
     value = (
-        quantity.to(display_unit).magnitude if quantity is not None else None
+        quantity.to(unit).magnitude if quantity is not None else None
     )
     gauge.set_reading(value)
-
 
 class WidgetInfoPopup(ModalView):
     text = StringProperty("")
@@ -357,6 +468,8 @@ class WidgetPage(Screen):
         "Chassis and Dynamics": CCodeWidget,
         "Body and Comfort": BCodeWidget,
         "Network": UCodeWidget,
+        "Maintenance": MaintenanceWidget,
+        "DTCs": DTCWidget,
     }
 
     def set_page_widget(self, current_widget, widget_name):
@@ -378,15 +491,18 @@ class WidgetPage(Screen):
     def remove_page_widget(self, widget):
         self.ids.home_widget_list.remove_widget(widget)
 
+def disable_sidebar(obj):
+    obj.ids.sidebar.width = dp(72)
+    obj.ids.settingsButton.opacity = 0
+    obj.ids.settingsButton.disabled = True
+    obj.ids.brightnessSlider.opacity = 0
+    obj.ids.brightnessSlider.disabled = True
+    obj.ids.brightnessSliderLabel.opacity = 0
+    obj.ids.brightnessSliderLabel.disabled = True
+
 class HomeScreen(WidgetPage):
     def on_pre_enter(self, *args):
-        self.ids.sidebar.width = dp(72)
-        self.ids.settingsButton.opacity = 0
-        self.ids.settingsButton.disabled = True
-        self.ids.brightnessSlider.opacity = 0
-        self.ids.brightnessSlider.disabled = True
-        self.ids.brightnessSliderLabel.opacity = 0
-        self.ids.brightnessSliderLabel.disabled = True
+        disable_sidebar(self)
 
     def change_widget_size(self, widget):
         if widget.size_hint_x == 0.5:
@@ -400,13 +516,7 @@ class HomeScreen(WidgetPage):
 
 class CodeView(WidgetPage):
     def on_pre_enter(self, *args):
-        self.ids.sidebar.width = dp(72)
-        self.ids.settingsButton.opacity = 0
-        self.ids.settingsButton.disabled = True
-        self.ids.brightnessSlider.opacity = 0
-        self.ids.brightnessSlider.disabled = True
-        self.ids.brightnessSliderLabel.opacity = 0
-        self.ids.brightnessSliderLabel.disabled = True
+        disable_sidebar(self)
 
     def turn_off(self):
         pass
@@ -423,6 +533,95 @@ def update_distance(dt=0):
         speed.quantity = Q_(0, 'kilometer / hour')
 
     api.update_distance(speed, DB_UPDATE_FREQUENCY)
+    check_maintainables()
+
+def check_maintainables():
+    current_dist = api.db_request_instant(Distance())
+    if current_dist is None:
+        return
+
+    app = App.get_running_app()
+    maintenance_items = app.state.maintenance_store.items()
+    for part, ts in maintenance_items:
+        part_type = next(filter(lambda x: x.name == part, MAINTAINABLE_PARTS_LIST), None)
+        if part_type is None or ts is None:
+            continue
+
+        epsilon = defaults.POLLING_FREQUENCY
+        ts_from = ts.timestamp() - epsilon
+        ts_to = ts.timestamp() + epsilon
+
+        recorded_dist = api.request_historical_abs(Distance(), ts_from, ts_to)
+
+        if recorded_dist is None:
+            recorded_dist = Q_(0, 'kilometer')
+        else:
+            recorded_dist = Q_(recorded_dist.magnitude, 'kilometer')
+
+        dist_diff = current_dist - recorded_dist
+        if dist_diff > part_type.dist_threshold:
+            add_maintenance_alert(part_type)
+        else:
+            remove_maintenance_alert(part_type)
+
+def add_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) < 1:
+        # this alert does not already exist
+        alert = Alert(
+            data_type=part_type.__class__,
+            alert_type=None,
+            criticality=AlertCriticality.NONCRITICAL,
+            value=None,
+            safe_range=None,
+            timestamp=datetime.now(timezone.utc),
+        )
+        app.state.maintenance_alerts.append(alert)
+
+def remove_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) > 0:
+        # this alert does exist
+        app.state.maintenance_alerts.remove(existing_alert[0])
+
+TS_FORMAT = "%Y-%m-%d %H:%M"
+
+def format_ts(dt):
+    return dt.strftime(TS_FORMAT) if dt else "Never"
+
+class MaintenanceRow(BoxLayout):
+    part_name = StringProperty("")
+    last_checked = StringProperty("Never")
+
+    __events__ = ("on_record",)
+
+    def on_record(self):
+        pass  # default handler; the screen binds to this
+
+class MaintenanceScreen(Screen):
+    def __init__(self, store: MaintenanceStore, **kwargs):
+        super().__init__(**kwargs)
+        self.store = store
+        self._rows = {}
+        for part, ts in self.store.items():
+            row = MaintenanceRow(part_name=part, last_checked=format_ts(ts))
+            row.bind(on_record=self._on_record)
+            self._rows[part] = row
+            self.ids.maintenance_list.add_widget(row)
+
+    def _on_record(self, row):
+        ts = self.store.record(row.part_name)
+        row.last_checked = format_ts(ts)
 
 class LiveWidgetCodeView(CodeView):
     def on_enter(self, *args):
@@ -440,46 +639,40 @@ class LiveWidgetCodeView(CodeView):
             if hasattr(widget, "refresh_data"):
                 widget.refresh_data(dt)
 
+def format_widget_reading(name, data_type):
+    if (t := api.request_instant(data_type)) is not None:
+        return f"{name}: {format_quantity(t)}"
+    else:
+        return f"{name} unavailable"
+
 class FuelWidget(BoxLayout):
     text = StringProperty("")
     fuel_level = StringProperty("Fuel level unavailable")
 
     def refresh_data(self, dt=0):
+        self.fuel_level = format_widget_reading("Fuel Level", FuelLevel())
         quantity = api.request_instant(FuelLevel())
         gauge = self.ids.get("fuel_gauge")
         if gauge is not None:
             update_dial_gauge(gauge, FuelLevel, quantity)
-        if quantity is None:
-            self.fuel_level = "Fuel level unavailable"
-            return
-        self.fuel_level = f"Fuel level: {quantity.to('percent').magnitude:.1f}%"
 
 class EnginePerformanceWidget(BoxLayout):
     text = StringProperty("")
     engine_performance = StringProperty("Engine performance unavailable")
 
     def refresh_data(self, dt=0):
+        self.engine_performance = format_widget_reading("Engine Speed", RPM)
         quantity = api.request_instant(RPM())
         gauge = self.ids.get("rpm_gauge")
         if gauge is not None:
             update_dial_gauge(gauge, RPM, quantity)
-        if quantity is None:
-            self.engine_performance = "Engine speed unavailable"
-            return
-        self.engine_performance = (
-            f"Engine speed: {format_quantity(quantity, 'rpm', 'rpm')}"
-        )
 
 class EmissionsWidget(BoxLayout):
     text = StringProperty("")
     emissions = StringProperty("Fuel trim unavailable")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(ShortFuelTrim1, "percent", "%")
-        self.emissions = (
-            f"Short-term fuel trim: {reading}"
-            if reading != "Unavailable" else "Fuel trim unavailable"
-        )
+        self.emissions = format_widget_reading("Short-Term Fuel Trim", ShortFuelTrim1())
 
 class TransmissionWidget(BoxLayout):
     text = StringProperty("")
@@ -503,35 +696,27 @@ class TransmissionWidget(BoxLayout):
             self.transmission = "RPM-to-speed ratio: — (stopped)"
             return
 
-        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
-        speed = vehicle_speed.to(speed_unit).magnitude
-        ratio = engine_speed.to("rpm").magnitude / speed
-        self.transmission = f"RPM-to-speed ratio:\n {ratio:.1f} rpm/({speed_label})"
+        vehicle_speed = to_user_preferred_units(vehicle_speed)
+        ratio = engine_speed / vehicle_speed
+        self.transmission = f"RPM-to-speed ratio:\n {format_quantity(ratio)}"
 
 class DriveTrainWidget(BoxLayout):
     text = StringProperty("")
-    drivetrain = StringProperty("Engine load unavailable")
+    drivetrain = StringProperty("Engine Load unavailable")
 
     def refresh_data(self, dt=0):
-        reading = format_obd_reading(EngineLoad, "percent", "%")
-        self.drivetrain = (
-            f"Engine load: {reading}" if reading != "Unavailable"
-            else "Engine load unavailable"
-        )
+        self.drivetrain = format_widget_reading("Engine Load", EngineLoad())
 
 class SpeedWidget(BoxLayout):
     text = StringProperty("")
     speed = StringProperty("Speed unavailable")
 
     def refresh_data(self, dt=0):
+        self.speed = format_widget_reading("Speed", Speed())
         quantity = api.request_instant(Speed())
         gauge = self.ids.get("speed_gauge")
         if gauge is not None:
             update_dial_gauge(gauge, Speed, quantity)
-        if quantity is None:
-            self.speed = "Speed unavailable"
-            return
-        self.speed = f"Speed: {format_quantity(quantity, 'kilometer / hour', 'km/h')}"
 
 class BrakeWidget(BoxLayout):
     text = StringProperty("")
@@ -565,9 +750,7 @@ class BrakeWidget(BoxLayout):
                 deceleration_quantity = Q_(
                     deceleration, "meter / second ** 2"
                 )
-                self.brakeStat = f"Estimated deceleration:\n" + format_quantity(
-                    deceleration_quantity, "meter / second ** 2", "m/s²"
-                )
+                self.brakeStat = "Estimated deceleration:\n" + format_quantity(deceleration_quantity)
             else:
                 self.brakeStat = "No deceleration"
 
@@ -576,11 +759,12 @@ class StabilityAndTractionWidget(BoxLayout):
     stabilityStat = StringProperty("Throttle/load unavailable")
 
     def refresh_data(self, dt=0):
-        throttle = format_obd_reading(ThrottlePos, "percent", "%")
-        engine_load = format_obd_reading(EngineLoad, "percent", "%")
-        self.stabilityStat = (
-            f"Throttle: {throttle}\nEngine load: {engine_load}"
-        )
+        if (t := api.request_instant(ThrottlePos())) is not None and (e := api.request_instant(EngineLoad())) is not None:
+            throttle = t
+            engine_load = e
+            self.stabilityStat = (
+                f"Throttle: {format_quantity(throttle)}\nEngine load: {format_quantity(engine_load)}"
+            )
 
 class SteeringAndSuspensionWidget(BoxLayout):
     text = StringProperty("")
@@ -727,19 +911,18 @@ class DiagnosticsOverviewScreen(CodeView):
 
     def refresh_diagnostics(self, dt=0):
         readings = self.diagnostic_readings.get(self.diagnostic_group, ())
-        lines = []
         gauge_readings = {}
         temperature = None
         temperature_label = None
         temperature_display = None
-
+        lines = []
         for label, data_type, unit, unit_label in readings:
-            quantity = api.request_instant(data_type())
-
-            if quantity is None:
-                reading = "Unavailable"
+            if (t := api.request_instant(data_type())) is not None:
+                quantity = t
+                reading = format_quantity(t)
             else:
-                reading = format_quantity(quantity, unit, unit_label)
+                quantity = None
+                reading = "Unavailable"
 
             lines.append(f"{label}: {reading}")
 
@@ -1042,7 +1225,7 @@ class DiagnosticsOverviewScreen(CodeView):
     def refresh_body_electronics_trouble_codes(self):
         categories = self.classify_body_electronics_dtcs(api.get_dtc())
         if categories is None:
-            self.trouble_codes_text = f"Body electronics\nDTC status: unavailable"
+            self.trouble_codes_text = "Body electronics\nDTC status: unavailable"
             return
 
         lines = []
@@ -1368,9 +1551,16 @@ class SpeedGraphView(CodeView):
             graph.xmax = len(buckets) - 1
             graph.x_tick_font_size = "9sp" if self.time_unit == "Month" else ""
             graph.x_tick_angle = 90 if self.time_unit == "Month" else 0
-        speed_unit, speed_label = get_display_unit("kilometer / hour", "km/h")
+
+        app = App.get_running_app()
+        if app.state.preferred_units == 'Metric':
+            speed_units = 'kilometer / hour'
+            speed_label = 'km/h'
+        else:
+            speed_units = 'mile / hour'
+            speed_label = 'mph'
         points = [
-            (x, Q_(speed, "kilometer / hour").to(speed_unit).magnitude)
+            (x, Q_(speed, "kilometer / hour").to(speed_units).magnitude)
             for x, speed in points
         ]
         graph.ylabel = f"Speed ({speed_label})"
@@ -1445,8 +1635,9 @@ class ConnectivityWidget(BoxLayout):
 
     def refresh_data(self, dt=0):
         connection = "Connected" if api.bt_connection_status() else "Disconnected"
-        voltage = format_obd_reading(ControlModuleVoltage, "volt", "V")
-        self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage}"
+        if (v := api.request_instant(ControlModuleVoltage())) is not None:
+            voltage = to_user_preferred_units(v)
+            self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage:.1f~P}"
 
 
 class BCodeView(LiveWidgetCodeView):
@@ -1468,10 +1659,159 @@ class SettingsScreen(Screen):
     def turn_off(self):
         pass
 
-class TunaCar(App):
+class DTCNotificationWidget(BoxLayout):
+    code = StringProperty("")
+    description = StringProperty("")
+    system = StringProperty("")
+    time_text = StringProperty("")
+    
+    def set_dtc(self, code, description, detected_at):
+        self.code = code
+        self.description = description
+        codenames_map = {"P": "Powertrain", "C":"Chassis", "B":"Body", "U":"Network"}
+        self.system = codenames_map.get(code[:1], "Unknown")
+        self.time_text = detected_at.astimezone().strftime("%I:%M:%S %p")
+        
+
+class DTCScreen(CodeView):
+    has_dtcs = BooleanProperty(False) # dtc.kv uses this to enable/disable "Clear DTCs" button
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._first_seen = {} 
+        
+    def on_pre_enter(self, *args):
+        super().on_pre_enter(*args)
+        self.refresh_dtcs()
+    
+    def on_enter(self, *args):
+        self.refresh_dtcs()
+        self._dtcs_update_event = Clock.schedule_interval(self.refresh_dtcs, 5)
+
+    def on_leave(self, *args):
+        if hasattr(self, "_dtcs_update_event"):
+            self._dtcs_update_event.cancel()
+
+    def refresh_dtcs(self, dt=0):
+        thrown_codes = api.get_dtc()
+
+        container = self.ids.dtc_list
+        container.clear_widgets() # clear all existing thrown dtcs
+
+        if thrown_codes is None:
+            self.has_dtcs = False
+            unavailable_label = Label(text="DTC status unavailable (not connected)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(unavailable_label)
+        elif not thrown_codes:
+            self.has_dtcs = False
+            no_DTCs_label = Label(text="No thrown DTCs :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(no_DTCs_label)
+            self._first_seen.clear()
+        else:
+            self.has_dtcs = True
+            for code, description in thrown_codes:
+                self._first_seen.setdefault(code, datetime.now(timezone.utc))
+                widget = DTCNotificationWidget()
+                widget.set_dtc(code, description, self._first_seen[code])
+                container.add_widget(widget)
+            current_codes = {code for code, _ in thrown_codes}
+            for code in list(self._first_seen):
+                if code not in current_codes:
+                    del self._first_seen[code]
+                
+    def clear_dtcs(self):
+        api.clear_dtc() # clears all codes and reset emissions readiness?
+        self._first_seen.clear()
+        self.refresh_dtcs() # update the list immediately - any code that's still active will reappear
+
+
+class AlertsScreen(CodeView):
+
+    def on_pre_enter(self, *args):
+        super().on_pre_enter(*args)
+        self.refresh_notifs()
+
+    def on_enter(self, *args):
+        self.refresh_notifs()
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_notifs, 1)
+
+    def on_leave(self, *args):
+        if hasattr(self, "_home_alerts_update_event"):
+            self._home_alerts_update_event.cancel()
+
+    def refresh_notifs(self, dt=0):
+        alerts = api.get_alerts() # call the list of available alerts atm!
+
+        app = App.get_running_app()
+        if app is None:
+            maintenance_alerts = []
+        else:
+            maintenance_alerts = app.state.maintenance_alerts
+
+        container = self.ids.alerts_list
+        container.clear_widgets() # remove all current notifs
+        if not alerts:
+            no_alerts_label = Label(text="No active alerts :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(no_alerts_label)
+        else:
+            for alert in alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+            for alert in maintenance_alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+
+class AppState(EventDispatcher):
+    # Class-level declarations (required)
     brightness = NumericProperty(5)
     preferred_units = StringProperty("Metric")
+
+    _PERSISTED = ("brightness", "preferred_units")
+
+    def __init__(self, path, **kwargs):
+        super().__init__(**kwargs)
+        self.path = path
+        self.maintenance_store = MaintenanceStore()
+        self.maintenance_alerts = []
+        self._load()
+        # Bind AFTER loading so loading doesn't trigger saves
+        self.bind(**{name: self._on_change for name in self._PERSISTED})
+        self.maintenance_store.on_change = self.save
+
+    def _on_change(self, *args):
+        self.save()
+
+    def _load(self):
+        try:
+            with open(self.path) as f:
+                saved = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return
+        for name in self._PERSISTED:          # whitelist, ignore unknown keys
+            if name in saved:
+                setattr(self, name, saved[name])
+        if "maintenance_store" in saved:
+            self.maintenance_store.from_json(saved["maintenance_store"])
+
+    def save(self):
+        payload = {name: getattr(self, name) for name in self._PERSISTED}
+        payload["maintenance_store"] = self.maintenance_store.to_json()
+
+        d = os.path.dirname(os.path.abspath(self.path))
+        fd, tmp = tempfile.mkstemp(dir=d, suffix=".tmp")
+        with os.fdopen(fd, "w") as f:
+            json.dump(payload, f, indent=2)
+        os.replace(tmp, self.path)
+
+class TunaCar(App):
+    state = ObjectProperty(None)
     icon_dir = StringProperty(ICON_DIR)
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        os.makedirs(self.user_data_dir, exist_ok=True)
+        self.state = AppState(os.path.join(self.user_data_dir, "state.json"))
 
     def show_widget_info(self, text):
         WidgetInfoPopup(text=text).open()
@@ -1484,10 +1824,13 @@ class TunaCar(App):
 
         Builder.load_file(os.path.join(KV_DIR, "home.kv"))
         Builder.load_file(os.path.join(KV_DIR, "settings.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "maintenance.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "powertrain.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "chassis.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "network.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "alerts.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "dtc.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
@@ -1500,6 +1843,10 @@ class TunaCar(App):
         sm.add_widget(UCodesView(name='UCodes'))
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
+        sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
+        sm.add_widget(DTCScreen(name='DTCs'))
+        sm.add_widget(AlertsScreen(name='alerts'))
+
         for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",
@@ -1567,10 +1914,19 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
+        api.stop_polling_alerts()
         api.bt_close()
         api.db_close()
         self._db_update_event.cancel()
         self._dist_update_event.cancel()
+        self._home_alerts_update_event.cancel()
+
+    def refresh_home_alerts(self, dt=0):
+        home = self.root.get_screen("home").ids.alerts_widget
+        home.alert_count = len(api.get_alerts())
+        app = App.get_running_app()
+        if app is not None:
+            home.alert_count += len(app.state.maintenance_alerts)
 
     def on_start(self):
         # grabs all ids from settings for each tab
@@ -1582,6 +1938,8 @@ class TunaCar(App):
                 "Chassis and Dynamics",
                 "Body and Comfort",
                 "Network",
+                "Maintenance",
+                "DTCs",
             ),
             ids.powertrain_settings_panel: (
                 "Fuel",
@@ -1612,6 +1970,11 @@ class TunaCar(App):
         self._dist_update_event = Clock.schedule_interval(
             update_distance, DB_UPDATE_FREQUENCY.magnitude
         )
+
+        api.start_polling_alerts()
+        # controls the refresh_home_alerts to REFRESH/UPDATE every second once TunaCar starts
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_home_alerts, 1)
+
 
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:

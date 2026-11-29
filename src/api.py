@@ -1,5 +1,4 @@
 import pint
-from typing import Callable
 
 from src import defaults
 from src.bc import alert_poller, bc
@@ -49,12 +48,13 @@ def clear_dtc():
     """
     bc.query_dtc(DTCCommand.CLEAR_DTC)
 
-def start_polling_alerts(callback: Callable[[Alert], None], frequency: float = defaults.POLLING_FREQUENCY):
-    """Start checking alertable data types and call back for out-of-range values.
+def get_alerts() -> list[Alert]:
+    """Get the currently active alerts for all alertable data points."""
+    return alert_poller.get_alerts()
 
-    The callback receives an Alert instance for each out-of-range reading.
-    """
-    return alert_poller.start_polling_alerts(callback, frequency)
+def start_polling_alerts(frequency: float = defaults.POLLING_FREQUENCY):
+    """Start checking alertable data types and tracking out-of-range readings."""
+    return alert_poller.start_polling_alerts(frequency)
 
 def stop_polling_alerts():
     """Stop the alert polling service."""
@@ -141,3 +141,15 @@ def update_distance(speed_instant: DataTypes.Speed, time_interval: Q_):
     False if the write failed or the database connection was not open
     """
     return bc.update_distance(speed_instant, time_interval)
+
+def request_historical_abs(type: DBWriteable, time_from: float, time_to: float):
+    """Get one value within the absolute time range relative to Jan 1, 1970 (UNIX timestamp)
+    ## Parameters
+     - type: Type to query
+     - time_from: Lower bound UNIX timestamp
+     - time_to: Upper bound UNIX timestamp
+    ## Returns
+    A quantity of type
+    or None, if the value could not be retrieved
+    """
+    return bc.request_historical_abs(type, time_from, time_to)

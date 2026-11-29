@@ -40,14 +40,12 @@ def db_read_one_in_range(record: DBWriteable, lower_bound, upper_bound):
         if not db_connection_status():
             return None
         cur = _con.cursor()
-        lower_seconds = lower_bound.to("second").magnitude
-        upper_seconds = upper_bound.to("second").magnitude
         res = cur.execute(
             f"""SELECT value FROM {record.table.value}
                 WHERE CAST(strftime('%s', timestamp) AS REAL) BETWEEN ? AND ?
                 ORDER BY ABS(CAST(strftime('%s', timestamp) AS REAL) - (? + ?) / 2)
                 LIMIT 1""",
-            (lower_seconds, upper_seconds, lower_seconds, upper_seconds),
+            (lower_bound, upper_bound, lower_bound, upper_bound),
         )
         return _row_to_quantity(res.fetchone())
 

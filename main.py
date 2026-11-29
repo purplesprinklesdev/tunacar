@@ -520,6 +520,7 @@ class CodeView(WidgetPage):
 def update_db(dt=0):
     for type in DB_UPDATE_DATA_TYPES:
         api.db_create_from_obd(type())
+    api.poll_engine_runtime()
 
 def update_distance(dt=0):
     speed = Speed()
@@ -1843,6 +1844,7 @@ class TunaCar(App):
 
     def on_stop(self):
         api.stop_polling_alerts()
+        api.finalize_engine_runtime()
         api.bt_close()
         api.db_close()
         self._db_update_event.cancel()

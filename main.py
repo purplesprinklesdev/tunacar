@@ -12,7 +12,7 @@ Config.set('graphics', 'height', '480')
 import json
 import os
 import tempfile
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -29,6 +29,7 @@ from kivy.properties import (
     StringProperty,
 )
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.label import Label
 from kivy.uix.button import Button
 from kivy.uix.gridlayout import GridLayout
 from kivy.uix.modalview import ModalView
@@ -38,6 +39,7 @@ from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
+from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data import DataTypes
 from src.data.DataTypes import (
     MAF,
@@ -53,6 +55,7 @@ from src.data.DataTypes import (
     EvaporativePurge,
     FuelLevel,
     LongFuelTrim1,
+    OilTemp,
     RelativeThrottlePos,
     ShortFuelTrim1,
     Speed,
@@ -101,22 +104,16 @@ def to_user_preferred_units(q):
 def format_quantity(q):
     return f"{to_user_preferred_units(q):.1f~P}"
 
-PARTS_LIST = [
+MAINTAINABLE_PARTS_LIST = [
     DataTypes.EngineOil(),
     DataTypes.TireRotation(),
     DataTypes.Battery(),
     DataTypes.TestMaintainablePart(),
 ]
-PART_NAMES_LIST = [
-    DataTypes.EngineOil().name,
-    DataTypes.TireRotation().name,
-    DataTypes.Battery().name,
-    DataTypes.TestMaintainablePart().name,
-]
 
 class MaintenanceStore:
-    def __init__(self, parts=PART_NAMES_LIST):
-        self._data = {p: None for p in parts}
+    def __init__(self, parts=MAINTAINABLE_PARTS_LIST):
+        self._data = {p.name: None for p in parts}
         self.on_change = None
 
     def from_json(self, list):
@@ -193,6 +190,69 @@ class UCodeWidget(BoxLayout):
 
 class MaintenanceWidget(BoxLayout):
     text = StringProperty("")
+
+class AlertsWidget(BoxLayout):
+    # Alert Widgts bar on home Dashboard
+    alert_count = NumericProperty(0)
+    alert_text = StringProperty("No Alerts")
+
+    green = [0.78, 0.93, 0.78, 1]
+    yellow = [1, 0.95, 0.70, 1]
+    red = [1, 0.78, 0.78, 1]
+
+    alerts_bg_color = ListProperty(green)
+
+    def on_alert_count(self, instance, alert_count):
+        if alert_count == 0:
+            self.alert_text = 'No Alerts'
+            self.alerts_bg_color = self.green
+        else:
+            app = App.get_running_app()
+            alerts = api.get_alerts()
+            alerts += app.state.maintenance_alerts
+            if alert_count == 1:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} Alert'
+            elif alert_count == 2:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and 1 more Alert'
+            else:
+                name, _ = ALERT_INFO[alerts[0].data_type]
+                self.alert_text = f'{name} and {alert_count-1} more Alerts'
+
+            if alert_count <= 3:
+                self.alerts_bg_color = self.yellow
+            else:
+                self.alerts_bg_color = self.red
+
+class NotificationWidget(BoxLayout):
+    # notif alerts on Alerts screen
+    metric = StringProperty("")
+    status = StringProperty("")
+    value_text = StringProperty("")
+    safe_range_text = StringProperty("")
+    time_text = StringProperty("")
+
+    def set_alert(self, alert):
+        name, _ = ALERT_INFO[alert.data_type]
+        self.metric = name
+
+        if alert.safe_range is not None:
+            if alert.value < alert.safe_range[0]:
+                self.status = 'Dangerously Low'
+            elif alert.value > alert.safe_range[1]:
+                self.status = 'Dangerously High'
+
+            low, high = alert.safe_range
+            low_text = format_quantity(low)
+            high_text = format_quantity(high)
+            self.safe_range_text = f"{low_text} to {high_text}"
+
+        if alert.value is not None:
+            self.value_text = format_quantity(alert.value)
+
+        if alert.timestamp is not None:
+            self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
 
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
@@ -358,6 +418,18 @@ DIAL_GAUGE_SPECS = {
 }
 
 
+ALERT_INFO = {
+    RPM: ("RPM", "rpm"),
+    EngineLoad: ("Engine Load", "%"),
+    CoolantTemp: ("Coolant Temperature", "°C"),
+    FuelLevel: ("Fuel Level", "%"),
+    OilTemp: ("Oil Temperature", "°C"),
+    DataTypes.EngineOil: ("Oil Change Due", ""),
+    DataTypes.TireRotation: ("Tire Rotation Due", ""),
+    DataTypes.Battery: ("Battery Inspection Due", ""),
+    DataTypes.TestMaintainablePart: ("TestMaintainablePart Inspection Due", ""),
+}
+
 def update_dial_gauge(gauge, data_type, quantity):
     title, unit, unit_label, minimum, maximum, precision = (
         DIAL_GAUGE_SPECS[data_type]
@@ -377,7 +449,6 @@ def update_dial_gauge(gauge, data_type, quantity):
         quantity.to(unit).magnitude if quantity is not None else None
     )
     gauge.set_reading(value)
-
 
 class WidgetInfoPopup(ModalView):
     text = StringProperty("")
@@ -469,8 +540,8 @@ def check_maintainables():
     app = App.get_running_app()
     maintenance_items = app.state.maintenance_store.items()
     for part, ts in maintenance_items:
-        part_type = next(filter(lambda x: x.name == part, PARTS_LIST), None)
-        if part_type is None:
+        part_type = next(filter(lambda x: x.name == part, MAINTAINABLE_PARTS_LIST), None)
+        if part_type is None or ts is None:
             continue
 
         epsilon = defaults.POLLING_FREQUENCY
@@ -486,13 +557,39 @@ def check_maintainables():
 
         dist_diff = current_dist - recorded_dist
         if dist_diff > part_type.dist_threshold:
-            maintenance_alert(part_type)
+            add_maintenance_alert(part_type)
+        else:
+            remove_maintenance_alert(part_type)
 
-def maintenance_alert(part_type):
-    # TODO: replace print with notification
-    # TODO: this is called every DB_UPDATE_FREQUENCY,
-    # so check that there isn't already an active alert.
-    print(f"Do maintenance: {part_type.name}")
+def add_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) < 1:
+        # this alert does not already exist
+        alert = Alert(
+            data_type=part_type.__class__,
+            alert_type=None,
+            criticality=AlertCriticality.NONCRITICAL,
+            value=None,
+            safe_range=None,
+            timestamp=datetime.now(timezone.utc),
+        )
+        app.state.maintenance_alerts.append(alert)
+
+def remove_maintenance_alert(part_type):
+    app = App.get_running_app()
+    if app is None:
+        return
+
+    existing_alert = list(filter(lambda x: x.data_type is part_type.__class__, app.state.maintenance_alerts))
+
+    if len(existing_alert) > 0:
+        # this alert does exist
+        app.state.maintenance_alerts.remove(existing_alert[0])
 
 TS_FORMAT = "%Y-%m-%d %H:%M"
 
@@ -1579,6 +1676,44 @@ class SettingsScreen(Screen):
     def turn_off(self):
         pass
 
+class AlertsScreen(CodeView):
+
+    def on_pre_enter(self, *args):
+        super().on_pre_enter(*args)
+        self.refresh_notifs()
+
+    def on_enter(self, *args):
+        self.refresh_notifs()
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_notifs, 1)
+
+    def on_leave(self, *args):
+        if hasattr(self, "_home_alerts_update_event"):
+            self._home_alerts_update_event.cancel()
+
+    def refresh_notifs(self, dt=0):
+        alerts = api.get_alerts() # call the list of available alerts atm!
+
+        app = App.get_running_app()
+        if app is None:
+            maintenance_alerts = []
+        else:
+            maintenance_alerts = app.state.maintenance_alerts
+
+        container = self.ids.alerts_list
+        container.clear_widgets() # remove all current notifs
+        if not alerts:
+            no_alerts_label = Label(text="No active alerts :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(no_alerts_label)
+        else:
+            for alert in alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+            for alert in maintenance_alerts:
+                widget = NotificationWidget()
+                widget.set_alert(alert)
+                container.add_widget(widget)
+
 class AppState(EventDispatcher):
     # Class-level declarations (required)
     brightness = NumericProperty(5)
@@ -1590,6 +1725,7 @@ class AppState(EventDispatcher):
         super().__init__(**kwargs)
         self.path = path
         self.maintenance_store = MaintenanceStore()
+        self.maintenance_alerts = []
         self._load()
         # Bind AFTER loading so loading doesn't trigger saves
         self.bind(**{name: self._on_change for name in self._PERSISTED})
@@ -1644,6 +1780,7 @@ class TunaCar(App):
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "chassis.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "network.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "alerts.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
@@ -1657,6 +1794,8 @@ class TunaCar(App):
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
         sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
+        sm.add_widget(AlertsScreen(name='alerts'))
+
         for screen_name, title, diagnostic_group in (
             (
                 "EnginePerformanceDiagnostics",
@@ -1729,10 +1868,19 @@ class TunaCar(App):
         return sm
 
     def on_stop(self):
+        api.stop_polling_alerts()
         api.bt_close()
         api.db_close()
         self._db_update_event.cancel()
         self._dist_update_event.cancel()
+        self._home_alerts_update_event.cancel()
+
+    def refresh_home_alerts(self, dt=0):
+        home = self.root.get_screen("home").ids.alerts_widget
+        home.alert_count = len(api.get_alerts())
+        app = App.get_running_app()
+        if app is not None:
+            home.alert_count += len(app.state.maintenance_alerts)
 
     def on_start(self):
         # grabs all ids from settings for each tab
@@ -1777,6 +1925,11 @@ class TunaCar(App):
         self._dist_update_event = Clock.schedule_interval(
             update_distance, DB_UPDATE_FREQUENCY.magnitude
         )
+
+        api.start_polling_alerts()
+        # controls the refresh_home_alerts to REFRESH/UPDATE every second once TunaCar starts
+        self._home_alerts_update_event = Clock.schedule_interval(self.refresh_home_alerts, 1)
+
 
         for panel, widget_names in defaults.items():
             for widget_name in widget_names:

@@ -3,7 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from src import api
-from src.bc.alert_poller import AlertPoller
+from bc.alert_poller import AlertPoller
 from src.data.Alert import AlertType
 from src.data.UnitSystem import metric
 

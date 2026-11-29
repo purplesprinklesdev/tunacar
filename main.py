@@ -1,21 +1,17 @@
 #!/usr/bin/env python
-import sys
-import time
-import subprocess
-import math
-from kivy.config import Config
-Config.set('graphics', 'resizable', '0')
-Config.set('graphics', 'width', '800')
-Config.set('graphics', 'height', '480')
-# from turtle import width
-# connecting to backend!
 import json
+import math
 import os
+import subprocess
+import sys
 import tempfile
-from datetime import date, datetime, timedelta, timezone
+import time
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 from kivy.app import App
 from kivy.clock import Clock
+from kivy.config import Config
 from kivy.core.window import Window
 from kivy.event import EventDispatcher
 from kivy.graphics import Color, Ellipse, Line
@@ -29,18 +25,15 @@ from kivy.properties import (
     StringProperty,
 )
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
-from kivy.uix.button import Button
-from kivy.uix.gridlayout import GridLayout
 from kivy.uix.modalview import ModalView
 from kivy.uix.screenmanager import Screen, ScreenManager
-from kivy.uix.spinner import Spinner
-from kivy.uix.widget import Widget
 from kivy_garden.graph import Graph, LinePlot, ScatterPlot
 
 from src import api, defaults
-from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data import DataTypes
+from src.data.Alert import Alert, AlertCriticality
 from src.data.DataTypes import (
     MAF,
     O2B1S2,
@@ -65,6 +58,10 @@ from src.data.DataTypes import (
     TimingAdvance,
 )
 from src.data.UnitSystem import metric
+
+Config.set('graphics', 'resizable', '0')
+Config.set('graphics', 'width', '800')
+Config.set('graphics', 'height', '480')
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
@@ -145,12 +142,12 @@ class SettingRow(BoxLayout):
         self.update_options()
 
     def update_options(self):
-        page = App.get_running_app().root.get_screen(self.page_name)
+        page = App.get_running_app().sm.get_screen(self.page_name)
         self.ids.widget_spinner.values = list(page.widget_types.keys())
 
     def remove_setting(self):
         if self.page_widget is not None:
-            page = App.get_running_app().root.get_screen(self.page_name)
+            page = App.get_running_app().sm.get_screen(self.page_name)
             page.remove_page_widget(self.page_widget)
             self.page_widget = None
         if self.parent:
@@ -159,7 +156,7 @@ class SettingRow(BoxLayout):
     def on_spinner_text(self, text, values):
         if text not in values:
             return
-        page = App.get_running_app().root.get_screen(self.page_name)
+        page = App.get_running_app().sm.get_screen(self.page_name)
         self.page_widget = page.set_page_widget(self.page_widget, text)
         self.ids.setting_row_label.text = text
 
@@ -576,7 +573,7 @@ def add_maintenance_alert(part_type):
             criticality=AlertCriticality.NONCRITICAL,
             value=None,
             safe_range=None,
-            timestamp=datetime.now(timezone.utc),
+            timestamp=datetime.now(UTC),
         )
         app.state.maintenance_alerts.append(alert)
 
@@ -735,13 +732,13 @@ class BrakeWidget(BoxLayout):
         self._last_speed_time = now
 
         if previous_speed is None or previous_time is None:
-            self.brakeStat = f"Sampling speed\nfor deceleration..."
+            self.brakeStat = "Sampling speed\nfor deceleration..."
         elif speed_mps <= 0:
             self.brakeStat = "Stopped"
         else:
             elapsed = now - previous_time
             if elapsed <= 0:
-                self.brakeStat = f"Sampling speed\nfor deceleration..."
+                self.brakeStat = "Sampling speed\nfor deceleration..."
             elif speed_mps < previous_speed:
                 deceleration = (previous_speed - speed_mps) / elapsed
                 deceleration_quantity = Q_(
@@ -1714,6 +1711,139 @@ class AlertsScreen(CodeView):
                 widget.set_alert(alert)
                 container.add_widget(widget)
 
+class Backlight:
+    """Controls a sysfs backlight. Brightness is a 0..10 scale mapped to the hardware range."""
+
+    def __init__(self, scale_max=5, scale_min=1):
+        devices = sorted(Path("/sys/class/backlight").glob("*"))
+        if not devices:
+            raise RuntimeError("No backlight device found (HDMI display?)")
+        self.dev = devices[0]
+        self.hw_max = int((self.dev / "max_brightness").read_text())
+        self.scale_max = scale_max
+        self.min_level = scale_min
+
+    def set_brightness(self, level):
+        try:
+            level = max(self.min_level, min(self.scale_max, level))
+            value = round(level / self.scale_max * self.hw_max)
+            (self.dev / "brightness").write_text(str(value))
+        except:
+            print('Failed to set brightness')
+
+    def get_brightness(self):
+        raw = int((self.dev / "brightness").read_text())
+        return round(raw / self.hw_max * self.scale_max)
+
+    def power(self, on: bool):
+        try:
+            bl_power = self.dev / "bl_power"
+            if bl_power.exists():
+                bl_power.write_text("0" if on else "1")  # 0 = on, 1 = off
+            else:
+                # Fallback: brightness 0 (works on most backlights)
+                (self.dev / "brightness").write_text(
+                    str(round(self.get_brightness() / self.scale_max * self.hw_max)) if on else "0"
+                )
+        except:
+            print('Failed to turn off display')
+
+class DisplayPower:
+    """Tracks on/off state and restores the saved brightness on wake."""
+
+    def __init__(self, backlight):
+        self.backlight = backlight
+        self.is_on = True
+        self.manual_off = False
+
+    def sleep(self):
+        if self.is_on:
+            self.is_on = False
+            self.backlight.power(False)
+
+    def wake(self):
+        if not self.is_on:
+            app = App.get_running_app()
+            if app is None:
+                saved_brightness = 5
+            else:
+                saved_brightness = app.state.brightness
+
+            self.backlight.set_brightness(saved_brightness)
+            self.backlight.power(True)
+            self.is_on = True
+
+class WakeGuard(FloatLayout):
+
+    def __init__(self, display, idle_timeout=None, driving_timeout=5, speed_threshold=10, **kwargs):
+        super().__init__(**kwargs)
+        self.display = display
+        self.idle_timeout = idle_timeout
+        self.driving_timeout = driving_timeout
+        self.speed_threshold = speed_threshold
+        self.tapped_this_drive = False
+        self.is_driving = False
+        self._idle_ev = None
+        self._driving_ev = None
+        self._reset_idle()
+        self._reset_driving()
+
+    def on_touch_down(self, touch):
+        if self.is_driving:
+            self.tapped_this_drive = True
+
+        if not self.display.is_on:
+            self.display.wake()
+            touch.ud["wake_swallowed"] = True
+            self._reset_idle()
+            return True
+        self._reset_idle()
+        return super().on_touch_down(touch)
+
+    def on_touch_move(self, touch):
+        if touch.ud.get("wake_swallowed"):
+            return True
+        return super().on_touch_move(touch)
+
+    def on_touch_up(self, touch):
+        if touch.ud.get("wake_swallowed"):
+            return True
+        return super().on_touch_up(touch)
+
+    def _reset_idle(self):
+        if self._idle_ev:
+            self._idle_ev.cancel()
+        if self.idle_timeout:
+            self._idle_ev = Clock.schedule_once(lambda dt: self.display.sleep(), self.idle_timeout)
+
+    def _reset_driving(self):
+        if self._driving_ev:
+            self._driving_ev.cancel()
+        if self.driving_timeout:
+            self._driving_ev = Clock.schedule_once(self._check_driving_state, self.idle_timeout)
+
+    def _check_driving_state(self, dt=0):
+        self._reset_driving()
+
+        q = api.request_instant(Speed())
+        if q is None:
+            q = Q_(0, 'kph')
+
+        self.is_driving = q.magnitude > self.speed_threshold
+
+        if not self.is_driving:
+            self.tapped_this_drive = False
+
+        if self.tapped_this_drive and self.is_driving:
+            return
+
+        if self.display.is_on and self.is_driving:
+            self.display.sleep()
+
+        if not self.display.is_on and not self.is_driving and not self.display.manual_off:
+            self.display.wake()
+
+
 class AppState(EventDispatcher):
     # Class-level declarations (required)
     brightness = NumericProperty(5)
@@ -1773,6 +1903,9 @@ class TunaCar(App):
         if not api.bt_open(debug, emu_port):
             print("WARNING: OBD connection already open or failed")
 
+        self.backlight = Backlight(scale_max=5, scale_min=1)
+        self.display = DisplayPower(self.backlight)
+
         Builder.load_file(os.path.join(KV_DIR, "home.kv"))
         Builder.load_file(os.path.join(KV_DIR, "settings.kv"))
         Builder.load_file(os.path.join(KV_DIR, "maintenance.kv"))
@@ -1784,17 +1917,20 @@ class TunaCar(App):
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
-        sm = ScreenManager()
-        sm.add_widget(HomeScreen(name='home'))
-        sm.add_widget(SettingsScreen(name='settings'))
-        sm.add_widget(PCodeView(name='PCodes'))
-        sm.add_widget(CCodeView(name='CCodes'))
-        sm.add_widget(BCodeView(name='BCodes'))
-        sm.add_widget(UCodesView(name='UCodes'))
-        sm.add_widget(FuelGraphView(name='FuelGraph'))
-        sm.add_widget(SpeedGraphView(name='SpeedGraph'))
-        sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
-        sm.add_widget(AlertsScreen(name='alerts'))
+        root = WakeGuard(display=self.display, idle_timeout=60)
+
+        self.sm = ScreenManager()
+        self.sm.add_widget(HomeScreen(name='home'))
+        self.sm.add_widget(SettingsScreen(name='settings'))
+        self.sm.add_widget(PCodeView(name='PCodes'))
+        self.sm.add_widget(CCodeView(name='CCodes'))
+        self.sm.add_widget(BCodeView(name='BCodes'))
+        self.sm.add_widget(UCodesView(name='UCodes'))
+        self.sm.add_widget(FuelGraphView(name='FuelGraph'))
+        self.sm.add_widget(SpeedGraphView(name='SpeedGraph'))
+        self.sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
+        self.sm.add_widget(AlertsScreen(name='alerts'))
+        root.add_widget(self.sm)
 
         for screen_name, title, diagnostic_group in (
             (
@@ -1858,14 +1994,14 @@ class TunaCar(App):
                 "network_connectivity",
             ),
         ):
-            sm.add_widget(
+            self.sm.add_widget(
                 DiagnosticsOverviewScreen(
                     name=screen_name,
                     title=title,
                     diagnostic_group=diagnostic_group,
                 )
             )
-        return sm
+        return root
 
     def on_stop(self):
         api.stop_polling_alerts()
@@ -1876,7 +2012,7 @@ class TunaCar(App):
         self._home_alerts_update_event.cancel()
 
     def refresh_home_alerts(self, dt=0):
-        home = self.root.get_screen("home").ids.alerts_widget
+        home = self.sm.get_screen("home").ids.alerts_widget
         home.alert_count = len(api.get_alerts())
         app = App.get_running_app()
         if app is not None:
@@ -1884,7 +2020,7 @@ class TunaCar(App):
 
     def on_start(self):
         # grabs all ids from settings for each tab
-        ids = self.root.get_screen("settings").ids
+        ids = self.sm.get_screen("settings").ids
 
         defaults = {
             ids.home_settings_panel: (

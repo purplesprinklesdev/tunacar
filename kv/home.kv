@@ -86,8 +86,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "PCodes"
+                app.sm.transition.direction = "up"
+                app.sm.current = "PCodes"
 
         Button:
             text: "?"
@@ -137,8 +137,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "CCodes"
+                app.sm.transition.direction = "up"
+                app.sm.current = "CCodes"
 
         Button:
             text: "?"
@@ -187,8 +187,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "BCodes"
+                app.sm.transition.direction = "up"
+                app.sm.current = "BCodes"
 
         Button:
             text: "?"
@@ -237,8 +237,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "UCodes"
+                app.sm.transition.direction = "up"
+                app.sm.current = "UCodes"
 
         Button:
             text: "?"
@@ -287,8 +287,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = 'up'
-                app.root.current = "maintenance"
+                app.sm.transition.direction = 'up'
+                app.sm.current = "maintenance"
 
         Button:
             text: "?"
@@ -324,8 +324,8 @@
         halign: "left"
         valign: "middle"
         on_release:
-            app.root.transition.direction = "up"
-            app.root.current = "alerts"
+            app.sm.transition.direction = "up"
+            app.sm.current = "alerts"
 
     Button:
         text: "?"
@@ -414,7 +414,9 @@
                 step: 1
                 value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.state.brightness = self.value
+                on_value:
+                    app.state.brightness = self.value
+                    app.backlight.set_brightness(self.value)
 
             Label:
                 id: brightnessSliderLabel
@@ -433,7 +435,9 @@
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 text:"Off"
-                on_release: root.turn_off()
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
 
         BoxLayout:
             orientation: "vertical"

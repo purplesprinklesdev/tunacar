@@ -60,14 +60,14 @@ class EngineLoad:
     command = obd.commands.ENGINE_LOAD
     table = DBTable.ENGINE_LOAD
     quantity: Quantity
-    safe_range = (Q_(0, "percent"), Q_(20, "percent")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
+    safe_range = (Q_(0, "percent"), Q_(100, "percent")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
     unit = 'percent'
 
 class CoolantTemp:
     command = obd.commands.COOLANT_TEMP
     table = DBTable.COOLANT_TEMP
     quantity: Quantity
-    safe_range = (Q_(0, "degC"), Q_(20, "degC")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
+    safe_range = (Q_(0, "degC"), Q_(100, "degC")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
     unit = 'degC'
 
 # --- Adapter ---
@@ -251,7 +251,7 @@ class FuelLevel:
     command = obd.commands.FUEL_LEVEL
     table = DBTable.FUEL_LEVEL
     quantity: Quantity
-    safe_range = (Q_(10, "percent"), Q_(20, "percent")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
+    safe_range = (Q_(10, "percent"), Q_(100, "percent")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
     unit = 'percent'
 
 class WarmupsSinceDTCClear:
@@ -457,7 +457,7 @@ class OilTemp:
     command = obd.commands.OIL_TEMP
     table = DBTable.OIL_TEMP
     quantity: Quantity
-    safe_range = (Q_(0, "degC"), Q_(20, "degC")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
+    safe_range = (Q_(0, "degC"), Q_(100, "degC")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
     unit = 'degC'
 
 class FuelInjectTiming:

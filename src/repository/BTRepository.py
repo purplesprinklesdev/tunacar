@@ -12,7 +12,7 @@ _con = None
 # Use a lock around every use of the OBD connection.
 _con_lock = Lock()
 
-def query(data: OBDQueryable):
+def query(data: OBDQueryable, force: bool):
     response = get_raw_response(data.command, force)
     if response is None or response.is_null():
         return None

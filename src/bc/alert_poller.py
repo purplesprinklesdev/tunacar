@@ -56,7 +56,8 @@ class AlertPoller:
 
     def poll_once(self):
         for data_type in ALERTABLE_DATA_TYPES:
-            value = bc.request_instant(data_type())
+            force = hasattr(data_type, 'force') and data_type.force
+            value = bc.request_instant(data_type(), force)
             if value is None:
                 continue
 

@@ -1,0 +1,235 @@
+#:kivy 1.0.9
+
+<DTCScreen>:
+    BoxLayout:
+        orientation: "horizontal"
+
+        BoxLayout:
+            id: sidebar
+            orientation: "vertical"
+            size_hint_x: None
+            width: dp(72)
+
+            canvas.before:
+                Color:
+                    rgba: 0.47, 0.69, 0.83, 1
+                Rectangle:
+                    pos: self.pos
+                    size: self.size
+
+            Button:
+                text: ""
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                canvas.after:
+                    Color:
+                        rgba: 1, 1, 1, 1
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y + dp(7)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(1.5)
+                        size: dp(24), dp(3)
+                    Rectangle:
+                        pos: self.center_x - dp(12), self.center_y - dp(10)
+                        size: dp(24), dp(3)
+                on_release:
+                    root.ids.sidebar.width = dp(180) if root.ids.sidebar.width < dp(100) else dp(72)
+                    root.ids.settingsButton.opacity = 1 if root.ids.settingsButton.opacity == 0 else 0
+                    root.ids.settingsButton.disabled = False if root.ids.settingsButton.disabled == True else True
+                    root.ids.brightnessSlider.opacity = 1 if root.ids.brightnessSlider.opacity == 0 else 0
+                    root.ids.brightnessSlider.disabled = False if root.ids.brightnessSlider.disabled == True else True
+                    root.ids.brightnessSliderLabel.opacity = 1 if root.ids.brightnessSliderLabel.opacity == 0 else 0
+                    root.ids.brightnessSliderLabel.disabled = False if root.ids.brightnessSliderLabel.disabled == True else True
+
+            Button:
+                id: settingsButton
+                text: "Settings"
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                opacity: 0
+                disabled: True
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
+
+            Slider:
+                id: brightnessSlider
+                size_hint_y: 1.2
+                height: dp(56)
+                value_track: True
+                value_track_color: 0.35, 0.35, 0.35, 1
+                opacity: 0
+                disabled: True
+                min: 1
+                max: 5
+                step: 1
+                value: app.state.brightness
+                orientation: 'vertical'
+                on_value: app.state.brightness = self.value
+
+            Label:
+                id: brightnessSliderLabel
+                size_hint_y: None
+                height: dp(56)
+                opacity: 0
+                disabled: True
+                text: f"Screen Brightness: {app.state.brightness}"
+
+            Label:
+
+            Button:
+                id: powerButton
+                size_hint_y: None
+                height: dp(56)
+                background_normal: ""
+                background_color: 0.47, 0.69, 0.83, 1
+                text:""
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
+                canvas.after:
+                    Color:
+                        rgba: 0.85, 0.85, 0.85, 1
+                    Line:
+                        circle: (self.center_x, self.center_y, min(self.width, self.height) * 0.28, 35, 325)
+                        width: dp(2.5)
+                        cap: 'round'
+                    Line:
+                        points: [self.center_x, self.center_y + min(self.width, self.height) * 0.08, self.center_x, self.center_y + min(self.width, self.height) * 0.34]
+                        width: dp(2.5)
+                        cap: 'round'
+
+        BoxLayout:
+            orientation: "vertical"
+            padding: dp(16)
+            spacing: dp(16)
+
+            BoxLayout:
+                orientation: "horizontal"
+                size_hint_y: None
+                height: dp(40)
+                spacing: 0
+
+                Button:
+                    text: "Dashboard"
+                    halign: "right"
+                    valign: "middle"
+                    text_size: self.size
+                    font_size: "24sp"
+                    size_hint_x: None
+                    width: dp(140)
+                    size_hint_y: None
+                    height: dp(40)
+                    padding: 0
+                    color: 0, 0, 0, 1
+                    background_normal: ""
+                    background_color: 0, 0, 0, 0
+                    on_release:
+                        app.root.transition.direction = "down"
+                        app.root.current = "home"
+
+                Label:
+                    text: " > Diagnostic Trouble Codes (DTCs)"
+                    halign: "left"
+                    valign: "middle"
+                    text_size: self.size
+                    font_size: "24sp"
+                    size_hint_x: 1
+                    color: 0, 0, 0, 1
+
+                Button:
+                    id: clearDTCButton
+                    text: "Clear DTCs"
+                    font_size: "18sp"
+                    size_hint_x: None
+                    width: dp(140)
+                    size_hint_y: None
+                    height: dp(40)
+                    color: 1, 1, 1, 1
+                    disabled_color: 0.85, 0.85, 0.85, 1 # slightly darker text when disabled
+                    background_normal: ""
+                    background_down: ""
+                    background_color: (0.85, 0.33, 0.33, 1) if self.state == "normal" else (0.65, 0.22, 0.22, 1)
+                    disabled: not root.has_dtcs
+                    opacity: 1 if root.has_dtcs else 0.7
+                    on_release: root.clear_dtcs()
+
+            ScrollView:
+                do_scroll_x: False
+                do_scroll_y: True
+
+                GridLayout:
+                    id: dtc_list
+                    cols: 1
+                    size_hint_y: None
+                    height: self.minimum_height
+                    spacing: dp(12)
+
+<DTCNotificationWidget>:
+    size_hint_y: None
+    height: dp(100)
+    orientation: "horizontal"
+    padding: dp(16), 0, 0, 0
+    spacing: dp(12)
+
+    canvas.before:
+        Color:
+            rgba: 1, 0.78, 0.78, 1
+        RoundedRectangle:
+            pos: self.pos
+            size: self.size
+            radius: [dp(12)]
+
+    BoxLayout:
+        orientation: "vertical"
+        padding: 0, dp(10)
+
+        Label:
+            text: f"{root.code}  -  {root.system}"
+            bold: True
+            font_size: "18sp"
+            color: 0, 0, 0, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
+
+        Label:
+            text: root.description if root.description else "No description available"
+            font_size: "15sp"
+            color: 0, 0, 0, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
+
+        Label:
+            text: f"Detected at {root.time_text}"
+            font_size: "14sp"
+            color: 0.25, 0.25, 0.25, 1
+            text_size: self.size
+            halign: "left"
+            valign: "middle"
+            shorten: True
+
+    Button:
+        text: "?"
+        size_hint_x: None
+        width: self.height
+        background_normal: ""
+        background_down: ""
+        background_color: 0, 0, 0, 0
+        on_release:
+            app.show_widget_info(f"{root.code} ({root.system})\n\n{root.description if root.description else 'No description available'}")
+
+        canvas.before:
+            Color:
+                rgba: 0.47, 0.69, 0.83, 1
+            RoundedRectangle:
+                pos: self.pos
+                size: self.size

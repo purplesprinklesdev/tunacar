@@ -5,10 +5,45 @@ import pytest
 from src import api
 from bc.alert_poller import AlertPoller
 from src.data.Alert import AlertType
+from src.data import DataTypes
+from src.data.DataTypes import ALERTABLE_DATA_TYPES
 from src.data.UnitSystem import metric
 
 
 Q_ = metric.Quantity
+
+
+def test_alertable_data_types_include_twenty_additional_sensor_types():
+    added_type_names = (
+        "ShortFuelTrim1",
+        "LongFuelTrim1",
+        "ShortFuelTrim2",
+        "LongFuelTrim2",
+        "ShortO2TrimB1",
+        "LongO2TrimB1",
+        "ShortO2TrimB2",
+        "LongO2TrimB2",
+        "O2B1S1",
+        "O2B1S2",
+        "O2B1S3",
+        "O2B1S4",
+        "O2B2S1",
+        "O2B2S2",
+        "O2B2S3",
+        "O2B2S4",
+        "CatalystTempB1S1",
+        "CatalystTempB2S1",
+        "CatalystTempB1S2",
+        "CatalystTempB2S2",
+    )
+    added_types = {getattr(DataTypes, name) for name in added_type_names}
+
+    assert len(ALERTABLE_DATA_TYPES) == 25
+    assert added_types <= set(ALERTABLE_DATA_TYPES)
+    assert all(
+        data_type.safe_range[0] < data_type.safe_range[1]
+        for data_type in added_types
+    )
 
 
 class CoolantTemp:

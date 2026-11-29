@@ -300,6 +300,56 @@
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Keep your vehicle's parts in good condition by performing regular inspections and maintenance. Log regular maintenance activities here and be reminded when it's time to perform a maintenance action again.")
 
+<DTCWidget>:
+    size_hint_y: None
+    height: dp(240)
+    orientation: "vertical"
+
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+
+    Image:
+        size_hint_y: 1
+        allow_stretch: True
+        keep_ratio: True
+        source: app.icon_dir + "/dtc.png"
+
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Diagnostic Trouble Codes (DTCs)"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = 'up'
+                app.root.current = "DTCs"
+
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Keeps list of all Diagnostic Trouble Codes that are thrown when the vehicle detects a fault or malfunction. Whenever you fix the related problem, you can clear the code from here.")
+
 <AlertsWidget>:
     size_hint_y: None
     height: dp(70)
@@ -434,10 +484,21 @@
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
-                text:"Off"
+                text:""
                 on_release:
                     app.display.sleep()
                     app.display.manual_off = True
+                canvas.after:
+                    Color:
+                        rgba: 0.85, 0.85, 0.85, 1
+                    Line:
+                        circle: (self.center_x, self.center_y, min(self.width, self.height) * 0.28, 35, 325)
+                        width: dp(2.5)
+                        cap: 'round'
+                    Line:
+                        points: [self.center_x, self.center_y + min(self.width, self.height) * 0.08, self.center_x, self.center_y + min(self.width, self.height) * 0.34]
+                        width: dp(2.5)
+                        cap: 'round'
 
         BoxLayout:
             orientation: "vertical"

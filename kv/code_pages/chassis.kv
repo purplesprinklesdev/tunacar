@@ -49,6 +49,11 @@
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
+                opacity: 0
+                disabled: True
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
 
             Slider:
                 id: brightnessSlider

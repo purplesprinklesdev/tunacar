@@ -42,27 +42,104 @@ from src import api, defaults
 from src.data.Alert import Alert, AlertCriticality, AlertType
 from src.data import DataTypes
 from src.data.DataTypes import (
-    MAF,
-    O2B1S2,
-    RPM,
+    AbsoluteLoad,
+    AcceleratorPosD,
+    AcceleratorPosE,
+    AcceleratorPosF,
+    AmbientAirTemp,
+    AuxInputStatus,
+    BarometricPressure,
     CatalystTempB1S1,
+    CatalystTempB1S2,
+    CatalystTempB2S1,
+    CatalystTempB2S2,
     CommandedEGR,
+    CommandedEquivRatio,
     ControlModuleVoltage,
     CoolantTemp,
     Distance,
+    DistanceSinceDTCClear,
+    DistanceWMil,
+    DriveCycleMonitorStatus,
     EGRError,
+    EmissionRequirements,
     EngineLoad,
+    EthanolPercent,
+    EvapVaporPressure,
+    EvapVaporPressureAbs,
+    EvapVaporPressureAlt,
     EvaporativePurge,
     FuelLevel,
+    FuelInjectTiming,
+    FuelPressure,
+    FuelRailPressureAbs,
+    FuelRailPressureDirect,
+    FuelRailPressureVac,
+    FuelRate,
+    FuelSystemStatus,
+    FuelType,
+    FreezeFrameDTC,
+    HybridBatteryRemaining,
+    IntakePressure,
+    IntakeTemp,
     LongFuelTrim1,
+    LongFuelTrim2,
+    LongO2TrimB1,
+    LongO2TrimB2,
+    MAF,
+    MaximumValues,
+    MaxMAF,
+    MonitorStatus,
+    O2B1S1,
+    O2B1S2,
+    O2B1S3,
+    O2B1S4,
+    O2B2S1,
+    O2B2S2,
+    O2B2S3,
+    O2B2S4,
+    O2SensorsPresent,
+    O2SensorsPresentAlternate,
+    OBDStandard,
+    O2S1WRCurrent,
+    O2S1WRVoltage,
+    O2S2WRCurrent,
+    O2S2WRVoltage,
+    O2S3WRCurrent,
+    O2S3WRVoltage,
+    O2S4WRCurrent,
+    O2S4WRVoltage,
+    O2S5WRCurrent,
+    O2S5WRVoltage,
+    O2S6WRCurrent,
+    O2S6WRVoltage,
+    O2S7WRCurrent,
+    O2S7WRVoltage,
+    O2S8WRCurrent,
+    O2S8WRVoltage,
     OilTemp,
+    RelativeAccelPos,
     RelativeThrottlePos,
+    RPM,
+    RunTime,
+    RunTimeMil,
+    SecondaryAirStatus,
     ShortFuelTrim1,
+    ShortFuelTrim2,
+    ShortO2TrimB1,
+    ShortO2TrimB2,
     Speed,
+    SupportedPIDsA,
+    SupportedPIDsB,
+    SupportedPIDsC,
+    SupportedPIDsD,
     ThrottleActuator,
     ThrottlePos,
     ThrottlePosB,
+    ThrottlePosC,
     TimingAdvance,
+    TimeSinceDTCCleared,
+    WarmupsSinceDTCClear,
 )
 from src.data.UnitSystem import metric
 
@@ -789,6 +866,92 @@ class PCodeView(LiveWidgetCodeView):
         "Speed": SpeedWidget
     }
 
+def format_diagnostic_value(data_type, value):
+    if value is None:
+        return "Unavailable"
+
+    if hasattr(value, "units") and hasattr(value, "magnitude"):
+        return format_quantity(value)
+
+    supported_pid_starts = {
+        SupportedPIDsA: 0x01,
+        SupportedPIDsB: 0x21,
+        SupportedPIDsC: 0x41,
+        SupportedPIDsD: 0x61,
+    }
+    if data_type in supported_pid_starts:
+        start = supported_pid_starts[data_type]
+        supported = [
+            f"{start + index:02X}"
+            for index, is_supported in enumerate(value)
+            if is_supported
+        ]
+        return ", ".join(supported) if supported else "None reported"
+
+    if data_type in (O2SensorsPresent, O2SensorsPresentAlternate):
+        banks = []
+        for bank_number, sensors in enumerate(value[1:], start=1):
+            present = [
+                f"S{sensor_number}"
+                for sensor_number, is_present in enumerate(sensors, start=1)
+                if is_present
+            ]
+            banks.append(
+                f"Bank {bank_number}: {', '.join(present) if present else 'none'}"
+            )
+        return "; ".join(banks)
+
+    if data_type in (MonitorStatus, DriveCycleMonitorStatus):
+        readiness = []
+        seen = set()
+        for test in vars(value).values():
+            name = getattr(test, "name", "")
+            if not name or name in seen:
+                continue
+            seen.add(name)
+            if not test.available:
+                state = "not supported"
+            elif test.complete:
+                state = "ready"
+            else:
+                state = "not ready"
+            readiness.append(f"{name}: {state}")
+
+        ignition = getattr(value, "ignition_type", "")
+        status = (
+            f"MIL: {'on' if value.MIL else 'off'}; "
+            f"DTC count: {value.DTC_count}"
+        )
+        if ignition:
+            status += f"; ignition: {ignition}"
+        if readiness:
+            status += "; " + ", ".join(readiness)
+        return status
+
+    if data_type is AuxInputStatus:
+        return "Active" if value else "Inactive"
+
+    if data_type is FuelSystemStatus:
+        statuses = [
+            f"Bank {bank_number}: {status}"
+            for bank_number, status in enumerate(value, start=1)
+            if status
+        ]
+        return "; ".join(statuses) if statuses else "Unavailable"
+
+    if data_type is FreezeFrameDTC and isinstance(value, tuple):
+        return f"{value[0]}: {value[1]}" if value[1] else value[0]
+
+    if isinstance(value, bytes):
+        return "0x" + value.hex(" ").upper()
+
+    if isinstance(value, tuple):
+        values = [str(item) for item in value if item]
+        return ", ".join(values) if values else "Unavailable"
+
+    return str(value)
+
+
 class DiagnosticsOverviewScreen(CodeView):
     title = StringProperty("")
     diagnostic_group = StringProperty("")
@@ -800,8 +963,10 @@ class DiagnosticsOverviewScreen(CodeView):
     diagnostic_parent_views = {
         "engine": ("Powertrain", "PCodes"),
         "emissions": ("Powertrain", "PCodes"),
+        "fuel": ("Powertrain", "PCodes"),
         "transmission": ("Powertrain", "PCodes"),
         "drivetrain": ("Powertrain", "PCodes"),
+        "speed": ("Powertrain", "PCodes"),
         "brakes": ("Chassis", "CCodes"),
         "stability": ("Chassis", "CCodes"),
         "steering": ("Chassis", "CCodes"),
@@ -830,19 +995,46 @@ class DiagnosticsOverviewScreen(CodeView):
         "engine": (
             ("Engine speed", RPM, "rpm", "rpm"),
             ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Absolute engine load", AbsoluteLoad, "percent", "%"),
             ("Coolant temperature", CoolantTemp, "degree_Celsius", "°C"),
+            ("Engine oil temperature", OilTemp, "degree_Celsius", "°C"),
             ("Throttle position", ThrottlePos, "percent", "%"),
             ("Timing advance", TimingAdvance, "degree", "°"),
             ("Air flow", MAF, "gram / second", "g/s"),
+            ("Maximum air flow", MaxMAF, "gram / second", "g/s"),
+            ("Intake manifold pressure", IntakePressure, "kilopascal", "kPa"),
+            ("Intake air temperature", IntakeTemp, "degree_Celsius", "°C"),
+            ("Ambient air temperature", AmbientAirTemp, "degree_Celsius", "°C"),
+            ("Engine run time", RunTime, "second", "s"),
+            ("Fuel system status", FuelSystemStatus, None, None),
         ),
         "emissions": (
+            ("Monitor status this drive cycle", DriveCycleMonitorStatus, None, None),
+            ("Freeze-frame DTC", FreezeFrameDTC, None, None),
+            ("Secondary air status", SecondaryAirStatus, None, None),
+            ("Oxygen sensors present", O2SensorsPresent, None, None),
             ("Short-term fuel trim, bank 1", ShortFuelTrim1, "percent", "%"),
             ("Long-term fuel trim, bank 1", LongFuelTrim1, "percent", "%"),
-            ("Oxygen sensor, bank 1 sensor 2", O2B1S2, "volt", "V"),
+            ("Oxygen sensor, bank 1", O2B1S2, "volt", "V"),
             ("Catalyst temperature, bank 1 sensor 1", CatalystTempB1S1, "degree_Celsius", "°C"),
+            ("Catalyst temperature, bank 1 sensor 2", CatalystTempB1S2, "degree_Celsius", "°C"),
+            ("Wide-range O2 sensor voltage", O2S1WRVoltage, "volt", "V"),
+            ("Wide-range O2 sensor current", O2S1WRCurrent, "milliampere", "mA"),
             ("Commanded EGR", CommandedEGR, "percent", "%"),
             ("EGR error", EGRError, "percent", "%"),
             ("Evaporative purge", EvaporativePurge, "percent", "%"),
+            ("Warm-ups since DTC clear", WarmupsSinceDTCClear, "count", ""),
+            ("Distance since DTC clear", DistanceSinceDTCClear, "kilometer", "km"),
+            ("Time with MIL on", RunTimeMil, "second", "s"),
+            ("Time since DTC clear", TimeSinceDTCCleared, "second", "s"),
+        ),
+        "fuel": (
+            ("Fuel level", FuelLevel, "percent", "%"),
+            ("Fuel pressure", FuelPressure, "kilopascal", "kPa"),
+            ("Fuel type", FuelType, None, None),
+            ("Ethanol content", EthanolPercent, "percent", "%"),
+            ("Evaporative-system vapor pressure", EvapVaporPressure, "pascal", "Pa"),
+            ("Barometric pressure", BarometricPressure, "kilopascal", "kPa"),
         ),
         "transmission": (
             ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
@@ -850,13 +1042,30 @@ class DiagnosticsOverviewScreen(CodeView):
             ("Calculated engine load", EngineLoad, "percent", "%"),
             ("Coolant temperature", CoolantTemp, "degree_Celsius", "°C"),
             ("Control module voltage", ControlModuleVoltage, "volt", "V"),
+            ("Engine run time", RunTime, "second", "s"),
+            ("Distance with MIL on", DistanceWMil, "kilometer", "km"),
+            ("Distance since DTC clear", DistanceSinceDTCClear, "kilometer", "km"),
+            ("Warm-ups since DTC clear", WarmupsSinceDTCClear, "count", ""),
+            ("Time with MIL on", RunTimeMil, "second", "s"),
+            ("Time since DTC clear", TimeSinceDTCCleared, "second", "s"),
         ),
         "drivetrain": (
             ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Absolute engine load", AbsoluteLoad, "percent", "%"),
+            ("Commanded equivalence ratio", CommandedEquivRatio, "dimensionless", ""),
             ("Engine speed", RPM, "rpm", "rpm"),
             ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
             ("Throttle position", ThrottlePos, "percent", "%"),
             ("Air flow", MAF, "gram / second", "g/s"),
+        ),
+        "speed": (
+            ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
+            ("Engine run time", RunTime, "second", "s"),
+            ("Distance with MIL on", DistanceWMil, "kilometer", "km"),
+            ("Distance since DTC clear", DistanceSinceDTCClear, "kilometer", "km"),
+            ("Warm-ups since DTC clear", WarmupsSinceDTCClear, "count", ""),
+            ("Time with MIL on", RunTimeMil, "second", "s"),
+            ("Time since DTC clear", TimeSinceDTCCleared, "second", "s"),
         ),
         "brakes": (
             ("Vehicle speed", Speed, "kilometer / hour", "km/h"),
@@ -870,6 +1079,7 @@ class DiagnosticsOverviewScreen(CodeView):
             ("Throttle Position B", ThrottlePosB, "percent", "%"),
             ("Throttle Actuator Control", ThrottleActuator, "percent", "%"),
             ("Calculated engine load", EngineLoad, "percent", "%"),
+            ("Absolute engine load", AbsoluteLoad, "percent", "%"),
         ),
         "steering": (
             ("Vehicle speed (context only)", Speed, "kilometer / hour", "km/h"),
@@ -880,10 +1090,24 @@ class DiagnosticsOverviewScreen(CodeView):
         ),
         "network_connectivity": (
             ("Control module voltage", ControlModuleVoltage, "volt", "V"),
+            ("OBD standard", OBDStandard, None, None),
+            ("Supported PIDs 01-20", SupportedPIDsA, None, None),
+            ("Supported PIDs 21-40", SupportedPIDsB, None, None),
+            ("Supported PIDs 41-60", SupportedPIDsC, None, None),
+            ("Supported PIDs 61-80", SupportedPIDsD, None, None),
         ),
     }
 
-    dtc_supported_groups = {"engine", "emissions", "transmission", "drivetrain", "stability", "network_connectivity"}
+    dtc_supported_groups = {
+        "engine",
+        "emissions",
+        "fuel",
+        "transmission",
+        "drivetrain",
+        "speed",
+        "stability",
+        "network_connectivity",
+    }
 
     def on_enter(self, *args):
         delay = self.manager.transition.duration + 0.05
@@ -919,7 +1143,7 @@ class DiagnosticsOverviewScreen(CodeView):
         for label, data_type, unit, unit_label in readings:
             if (t := api.request_instant(data_type())) is not None:
                 quantity = t
-                reading = format_quantity(t)
+                reading = format_diagnostic_value(data_type, t)
             else:
                 quantity = None
                 reading = "Unavailable"
@@ -929,7 +1153,11 @@ class DiagnosticsOverviewScreen(CodeView):
             if data_type in DIAL_GAUGE_SPECS:
                 gauge_readings[data_type] = quantity
 
-            if unit == "degree_Celsius":
+            if (
+                unit == "degree_Celsius"
+                and quantity is not None
+                and (temperature_label is None or data_type is CoolantTemp)
+            ):
                 temperature = quantity
                 temperature_label = label
                 temperature_display = reading
@@ -1854,6 +2082,11 @@ class TunaCar(App):
                 "engine",
             ),
             (
+                "FuelDiagnostics",
+                "Fuel",
+                "fuel",
+            ),
+            (
                 "EmissionsDiagnostics",
                 "Emissions",
                 "emissions",
@@ -1867,6 +2100,11 @@ class TunaCar(App):
                 "DrivetrainDiagnostics",
                 "Drivetrain",
                 "drivetrain",
+            ),
+            (
+                "SpeedDiagnostics",
+                "Speed",
+                "speed",
             ),
             (
                 "BrakeDiagnostics",

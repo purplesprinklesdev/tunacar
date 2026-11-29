@@ -1,3 +1,5 @@
+from typing import Any
+
 import pint
 
 from src import defaults
@@ -10,12 +12,12 @@ from src.data.DTCCommand import DTCCommand
 from src.data.UnitSystem import metric
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable):
+def request_instant(data: OBDQueryable) -> Any | None:
     """Request the instantaneous value of this data point from the repository
     ## Parameters
      - data: The data type to request
     ## Returns
-    The current value of data as a pint Quantity
+    The decoded current value of data, or None when unavailable
     """
     return bc.request_instant(data)
 

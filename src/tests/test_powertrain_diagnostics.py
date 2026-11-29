@@ -125,6 +125,9 @@ def test_diagnostic_overview_adds_gauges_for_rpm_speed_and_voltage(mock_request)
         Q_(40, "percent"),
         Q_(90, "degree_Celsius"),
         Q_(14.2, "volt"),
+        Q_(3600, "second"),
+        Q_(1, "kilometer"),
+        Q_(2, "kilometer"),
     ]
     screen = DiagnosticsOverviewScreen(diagnostic_group="transmission")
     screen.ids["diagnostic_gauges"] = GridLayout(cols=2)
@@ -136,7 +139,7 @@ def test_diagnostic_overview_adds_gauges_for_rpm_speed_and_voltage(mock_request)
     assert gauges[Speed].value_text == "50 km/h"
     assert gauges[RPM].value_text == "1500 rpm"
     assert gauges[ControlModuleVoltage].value_text == "14.2 V"
-    assert mock_request.call_count == 5
+    assert mock_request.call_count == 8
 
 
 @patch("main.api.bt_connection_status", return_value=False)
@@ -147,8 +150,10 @@ def test_diagnostic_groups_only_add_gauges_for_dial_suitable_readings(
     expected_gauges = {
         "engine": {RPM},
         "emissions": set(),
+        "fuel": {FuelLevel},
         "transmission": {Speed, RPM, ControlModuleVoltage},
         "drivetrain": {Speed, RPM},
+        "speed": {Speed},
         "brakes": {Speed},
         "stability": {Speed},
         "steering": {Speed},
@@ -227,8 +232,10 @@ def test_each_powertrain_category_has_an_overview():
     assert {
         "engine",
         "emissions",
+        "fuel",
         "transmission",
         "drivetrain",
+        "speed",
     }.issubset(DiagnosticsOverviewScreen.diagnostic_readings)
     assert all(DiagnosticsOverviewScreen.diagnostic_readings.values())
 

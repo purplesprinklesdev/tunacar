@@ -13,7 +13,6 @@ Q_ = metric.Quantity
 
 class OBDQueryable(Protocol):
     command: OBDCommand
-    quantity: Quantity
 
 class DBWriteable(Protocol):
     table: DBTable
@@ -68,6 +67,63 @@ class CoolantTemp:
     quantity: Quantity
     safe_range = (Q_(0, "degC"), Q_(20, "degC")) # EDITED TO REPLICATE ALERTS - changed from 100 to 20
     unit = 'degC'
+
+# --- Mode 01: status and supported-PID maps ---
+class MonitorStatus:
+    command = obd.commands.STATUS
+
+class FreezeFrameDTC:
+    command = obd.commands.FREEZE_DTC
+
+class FuelSystemStatus:
+    command = obd.commands.FUEL_STATUS
+
+class SecondaryAirStatus:
+    command = obd.commands.AIR_STATUS
+
+class O2SensorsPresent:
+    command = obd.commands.O2_SENSORS
+
+class OBDStandard:
+    command = obd.commands.OBD_COMPLIANCE
+
+class O2SensorsPresentAlternate:
+    command = obd.commands.O2_SENSORS_ALT
+
+class AuxInputStatus:
+    command = obd.commands.AUX_INPUT_STATUS
+
+class SupportedPIDsA:
+    command = obd.commands.PIDS_A
+
+class SupportedPIDsB:
+    command = obd.commands.PIDS_B
+
+class SupportedPIDsC:
+    command = obd.commands.PIDS_C
+
+class SupportedPIDsD:
+    command = obd.commands.PIDS_C.clone()
+    command.name = "PIDS_D"
+    command.desc = "Supported PIDs [61-80]"
+    command.command = b"0160"
+
+class DriveCycleMonitorStatus:
+    command = obd.commands.STATUS_DRIVE_CYCLE
+
+def _raw_pid_data(messages):
+    return messages[0].data[2:]
+
+class MaximumValues:
+    command = obd.commands.MAX_VALUES.clone()
+    command.decode = _raw_pid_data
+
+class FuelType:
+    command = obd.commands.FUEL_TYPE
+
+class EmissionRequirements:
+    command = obd.commands.EMISSION_REQ.clone()
+    command.decode = _raw_pid_data
 
 # --- Adapter ---
 class ElmVoltage:

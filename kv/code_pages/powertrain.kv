@@ -49,6 +49,11 @@
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
+                opacity: 0
+                disabled: True
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
 
             Slider:
                 id: brightnessSlider
@@ -174,14 +179,23 @@
                 pos: self.pos
                 size: self.size
         Button:
-            size_hint_x: 0.7
+            size_hint_x: 0.5
             color: 0, 0, 0, 1
-            text: "Fuel"
+            text: "Graph"
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
                 app.root.current = "FuelGraph"
+        Button:
+            size_hint_x: 0.2
+            color: 0, 0, 0, 1
+            text: "Data"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "FuelDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -423,14 +437,23 @@
                 pos: self.pos
                 size: self.size
         Button:
-            size_hint_x: 0.7
+            size_hint_x: 0.5
             color: 0, 0, 0, 1
-            text: "Speed"
+            text: "Graph"
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
                 app.root.transition.direction = "up"
                 app.root.current = "SpeedGraph"
+        Button:
+            size_hint_x: 0.2
+            color: 0, 0, 0, 1
+            text: "Data"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.root.transition.direction = "up"
+                app.root.current = "SpeedDiagnostics"
         Button:
             text: "?"
             size_hint_y: None

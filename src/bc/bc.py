@@ -1,5 +1,6 @@
 
 import time
+from typing import Any
 
 import pint
 
@@ -11,7 +12,7 @@ from src.repository import BTRepository, DBRepository
 FUZZ_FACTOR_SCALE = 0.8
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable):
+def request_instant(data: OBDQueryable) -> Any | None:
     return BTRepository.query(data)
 
 def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int, frequency: float):

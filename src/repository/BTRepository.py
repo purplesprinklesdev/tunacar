@@ -12,8 +12,8 @@ _con = None
 # Use a lock around every use of the OBD connection.
 _con_lock = Lock()
 
-def query(data: OBDQueryable):
-    response = get_raw_response(data.command)
+def query(data: OBDQueryable, force: bool):
+    response = get_raw_response(data.command, force)
     if response is None or response.is_null():
         return None
     return response.value
@@ -35,10 +35,10 @@ def query_dtc(command: DTCCommand):
         else:
             return None
 
-def get_raw_response(command: obd.OBDCommand):
+def get_raw_response(command: obd.OBDCommand, force: bool):
     with _con_lock:
         if bt_connection_status():
-            return _con.query(command)
+            return _con.query(command, force=force)
         else:
             return None
 

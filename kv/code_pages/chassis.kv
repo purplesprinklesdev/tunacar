@@ -49,6 +49,9 @@
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
+                on_release:
+                    root.manager.transition.direction = 'right'
+                    root.manager.current = "settings"
 
             Slider:
                 id: brightnessSlider
@@ -63,7 +66,9 @@
                 step: 1
                 value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.state.brightness = self.value
+                on_value:
+                    app.state.brightness = self.value
+                    app.backlight.set_brightness(self.value)
 
             Label:
                 id: brightnessSliderLabel
@@ -71,7 +76,7 @@
                 height: dp(56)
                 opacity: 0
                 disabled: True
-                text: f"Screen Brightness: {app.state.brightness}"
+                text: "Screen Brightness: {}".format(int(app.state.brightness))
 
             Label:
 
@@ -82,7 +87,9 @@
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 text:""
-                on_release: root.turn_off()
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
                 canvas.after:
                     Color:
                         rgba: 0.85, 0.85, 0.85, 1
@@ -121,8 +128,8 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "down"
-                        app.root.current = "home"
+                        app.sm.transition.direction = "down"
+                        app.sm.current = "home"
 
                 Label:
                     text: " > Chassis and Dynamics"
@@ -179,8 +186,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "BrakeDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "BrakeDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -225,8 +232,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "StabilityDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "StabilityDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -271,8 +278,54 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "SteeringDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "SteeringDiagnostics"
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Steering and suspension covers systems that control steering response and ride. Reports faults when they occur.")
+
+<TireWidget>:
+    size_hint_y: None
+    height: dp(240)
+    orientation: "vertical"
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        font_size: "24sp"
+        text: root.tireStatus
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Tire Pressures"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+            on_release:
+                app.sm.transition.direction = "up"
+                app.sm.current = "TireDiagnostics"
         Button:
             text: "?"
             size_hint_y: None

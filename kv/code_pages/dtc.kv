@@ -89,7 +89,9 @@
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 text:""
-                on_release: root.turn_off()
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
                 canvas.after:
                     Color:
                         rgba: 0.85, 0.85, 0.85, 1

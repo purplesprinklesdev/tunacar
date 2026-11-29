@@ -70,7 +70,9 @@
                 step: 1
                 value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.state.brightness = self.value
+                on_value:
+                    app.state.brightness = self.value
+                    app.backlight.set_brightness(self.value)
 
             Label:
                 id: brightnessSliderLabel
@@ -78,7 +80,7 @@
                 height: dp(56)
                 opacity: 0
                 disabled: True
-                text: f"Screen Brightness: {app.state.brightness}"
+                text: "Screen Brightness: {}".format(int(app.state.brightness))
 
             Label:
 
@@ -89,7 +91,9 @@
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 text:""
-                on_release: root.turn_off()
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
                 canvas.after:
                     Color:
                         rgba: 0.85, 0.85, 0.85, 1
@@ -128,8 +132,8 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "down"
-                        app.root.current = "home"
+                        app.sm.transition.direction = "down"
+                        app.sm.current = "home"
 
                 Label:
                     text: " > Alerts"

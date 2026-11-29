@@ -4,6 +4,7 @@ import obd
 from obd import OBDCommand
 from pint import Quantity
 
+from . import CustomCommands
 from .DBTable import DBTable
 from .UnitSystem import metric
 
@@ -503,6 +504,42 @@ class CalibrationIdMessageCount:
 class CvnMessageCount:
     command = obd.commands.CVN_MESSAGE_COUNT
     quantity: Quantity
+
+# Custom Commands for Nissan Altima 2013
+
+class TirePressureFL:
+    force = True
+    command = CustomCommands.TIRE_FL
+    quantity: Quantity
+    safe_range = (Q_(1.8, "bar"), Q_(3.5, "bar"))
+    unit = 'bar'
+
+class TirePressureFR:
+    force = True
+    command = CustomCommands.TIRE_FR
+    quantity: Quantity
+    safe_range = (Q_(1.8, "bar"), Q_(3.5, "bar"))
+    unit = 'bar'
+
+class TirePressureRR:
+    force = True
+    command = CustomCommands.TIRE_RR
+    quantity: Quantity
+    safe_range = (Q_(1.8, "bar"), Q_(3.5, "bar"))
+    unit = 'bar'
+
+class TirePressureRL:
+    force = True
+    command = CustomCommands.TIRE_RL
+    quantity: Quantity
+    safe_range = (Q_(1.8, "bar"), Q_(3.5, "bar"))
+    unit = 'bar'
+
+class Odometer:
+    force = True
+    command = CustomCommands.ODOMETER
+    quantity: Quantity
+    unit = 'km'
 
 ALERTABLE_DATA_TYPES: tuple[type[Alertable], ...] = (
     RPM,

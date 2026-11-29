@@ -10,14 +10,16 @@ from src.data.DTCCommand import DTCCommand
 from src.data.UnitSystem import metric
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable):
+def request_instant(data: OBDQueryable, force: bool = False):
     """Request the instantaneous value of this data point from the repository
     ## Parameters
      - data: The data type to request
+     - force: If False, (default), do nothing and return None if command is not on
+     the approved commands list. If True, skip this check. Set to True for custom commands
     ## Returns
     The current value of data as a pint Quantity
     """
-    return bc.request_instant(data)
+    return bc.request_instant(data, force)
 
 def poll_engine_runtime():
     """Sample the OBD RUN_TIME PID and update backend engine-cycle tracking."""
@@ -123,13 +125,17 @@ def db_close():
     """
     return bc.db_close()
 
-def db_create_from_obd(type: QueryableAndWriteable):
+def db_create_from_obd(data: QueryableAndWriteable, force: bool = False):
     """Attempt to write to the database table the latest reported value for the given type
+    ## Parameters
+     - data: The data type to request
+     - force: If False, (default), do nothing and return None if command is not on
+     the approved commands list. If True, skip this check. Set to True for custom commands
     ## Returns
     True if the new record was added successfully
     False if the write failed or the database connection was not open
     """
-    return bc.db_create_from_obd(type)
+    return bc.db_create_from_obd(data, force)
 
 def db_create(type: DBWriteable):
     """Attempt to write to the database table the value associated with the given type

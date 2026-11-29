@@ -162,8 +162,10 @@
                 size_hint_x: 0.4
                 background_normal: ""
                 background_color: 1, 0.40, 0.40, 1
-                text: ""
-                on_release: root.turn_off()
+                text:""
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
                 canvas.after:
                     Color:
                         rgba: 0.85, 0.85, 0.85, 1

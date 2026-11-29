@@ -185,6 +185,8 @@ class O2B2S4:
 class RunTime:
     command = obd.commands.RUN_TIME
     quantity: Quantity
+    table = DBTable.ENGINE_RUNTIME
+    unit = 'second'
 
 class DistanceWMil:
     command = obd.commands.DISTANCE_W_MIL

@@ -9,6 +9,7 @@ class DBTable(Enum):
     RPM = 'rpm'
     ENGINE_LOAD = 'engine_load'
     COOLANT_TEMP = 'coolant_temp'
+    ENGINE_RUNTIME = 'engine_runtime'
 
     # Adapter
     ELM_VOLTAGE = 'elm_voltage'

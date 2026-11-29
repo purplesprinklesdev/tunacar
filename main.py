@@ -60,8 +60,10 @@ from src.data.DataTypes import (
 from src.data.UnitSystem import metric
 
 Config.set('graphics', 'resizable', '0')
-Config.set('graphics', 'width', '800')
-Config.set('graphics', 'height', '480')
+Config.set('graphics', 'fullscreen', '1')
+# Use below for smaller window size
+#Config.set('graphics', 'width', '800')
+#Config.set('graphics', 'height', '480')
 
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), defaults.DB_PATH)
 KV_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kv")
@@ -87,6 +89,7 @@ DB_UPDATE_DATA_TYPES = [
 ]
 
 Window.clearcolor = (0.9, 0.9, 0.9, 1)
+Window.fullscreen = 'auto'
 
 emulator = None
 debug = defaults.DEBUG_MODE
@@ -504,16 +507,9 @@ class HomeScreen(WidgetPage):
         else:
             widget.size_hint_x = 0.5
 
-    # TODO: Implement the turn_off method to control the device's power state
-    def turn_off(self):
-        pass
-
 class CodeView(WidgetPage):
     def on_pre_enter(self, *args):
         disable_sidebar(self)
-
-    def turn_off(self):
-        pass
 
 def update_db(dt=0):
     for type in DB_UPDATE_DATA_TYPES:
@@ -1669,9 +1665,7 @@ class UCodesView(LiveWidgetCodeView):
 
 
 class SettingsScreen(Screen):
-    # TODO: Implement the turn_off method to control the device's power state
-    def turn_off(self):
-        pass
+    pass
 
 class AlertsScreen(CodeView):
 

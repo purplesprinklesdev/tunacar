@@ -204,8 +204,10 @@ def test_diagnostics_return_to_their_own_parent_view():
     expected_routes = {
         "engine": ("Powertrain", "PCodes"),
         "emissions": ("Powertrain", "PCodes"),
+        "fuel": ("Powertrain", "PCodes"),
         "transmission": ("Powertrain", "PCodes"),
         "drivetrain": ("Powertrain", "PCodes"),
+        "speed": ("Powertrain", "PCodes"),
         "brakes": ("Chassis", "CCodes"),
         "stability": ("Chassis", "CCodes"),
         "steering": ("Chassis", "CCodes"),

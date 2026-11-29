@@ -1,10 +1,11 @@
 
 from threading import Lock
+from typing import Any
 
 import obd
 
 from src import defaults
-from src.data.DataTypes import OBDQueryable
+from src.data.DataTypes import OBDQueryable, SupportedPIDsD
 from src.data.DTCCommand import DTCCommand
 
 _con = None
@@ -12,8 +13,8 @@ _con = None
 # Use a lock around every use of the OBD connection.
 _con_lock = Lock()
 
-def query(data: OBDQueryable, force: bool):
-    response = get_raw_response(data.command, force)
+def query(data: OBDQueryable) -> Any | None:
+    response = get_raw_response(data.command)
     if response is None or response.is_null():
         return None
     return response.value
@@ -58,6 +59,12 @@ def bt_open(debug: bool, port: int):
                 _con = obd.OBD(socket, baudrate=defaults.DEBUG_BAUDRATE)
             else:
                 _con = obd.OBD()
+
+            if bt_connection_status() and _con.supports(obd.commands.PIDS_C):
+                pids_c = _con.query(obd.commands.PIDS_C)
+                if pids_c.value is not None and pids_c.value[31]:
+                    _con.supported_commands.add(SupportedPIDsD.command)
+
             return bt_connection_status()
 
 def bt_close():

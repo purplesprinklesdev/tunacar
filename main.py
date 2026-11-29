@@ -190,6 +190,9 @@ class UCodeWidget(BoxLayout):
 class MaintenanceWidget(BoxLayout):
     text = StringProperty("")
 
+class DTCWidget(BoxLayout):
+    text = StringProperty("")
+
 class AlertsWidget(BoxLayout):
     # Alert Widgts bar on home Dashboard
     alert_count = NumericProperty(0)
@@ -466,6 +469,7 @@ class WidgetPage(Screen):
         "Body and Comfort": BCodeWidget,
         "Network": UCodeWidget,
         "Maintenance": MaintenanceWidget,
+        "DTCs": DTCWidget,
     }
 
     def set_page_widget(self, current_widget, widget_name):
@@ -540,7 +544,7 @@ def check_maintainables():
     maintenance_items = app.state.maintenance_store.items()
     for part, ts in maintenance_items:
         part_type = next(filter(lambda x: x.name == part, MAINTAINABLE_PARTS_LIST), None)
-        if part_type is None:
+        if part_type is None or ts is None: # EDITED THIS TO FIX START UP ISSUE
             continue
 
         epsilon = defaults.POLLING_FREQUENCY
@@ -1655,6 +1659,72 @@ class SettingsScreen(Screen):
     def turn_off(self):
         pass
 
+class DTCNotificationWidget(BoxLayout):
+    code = StringProperty("")
+    description = StringProperty("")
+    system = StringProperty("")
+    time_text = StringProperty("")
+    
+    def set_dtc(self, code, description, detected_at):
+        self.code = code
+        self.description = description
+        codenames_map = {"P": "Powertrain", "C":"Chassis", "B":"Body", "U":"Network"}
+        self.system = codenames_map.get(code[:1], "Unknown")
+        self.time_text = detected_at.astimezone().strftime("%I:%M:%S %p")
+        
+
+class DTCScreen(CodeView):
+    has_dtcs = BooleanProperty(False) # dtc.kv uses this to enable/disable "Clear DTCs" button
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self._first_seen = {} 
+        
+    def on_pre_enter(self, *args):
+        super().on_pre_enter(*args)
+        self.refresh_dtcs()
+    
+    def on_enter(self, *args):
+        self.refresh_dtcs()
+        self._dtcs_update_event = Clock.schedule_interval(self.refresh_dtcs, 5)
+
+    def on_leave(self, *args):
+        if hasattr(self, "_dtcs_update_event"):
+            self._dtcs_update_event.cancel()
+
+    def refresh_dtcs(self, dt=0):
+        thrown_codes = api.get_dtc()
+
+        container = self.ids.dtc_list
+        container.clear_widgets() # clear all existing thrown dtcs
+
+        if thrown_codes is None:
+            self.has_dtcs = False
+            unavailable_label = Label(text="DTC status unavailable (not connected)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(unavailable_label)
+        elif not thrown_codes:
+            self.has_dtcs = False
+            no_DTCs_label = Label(text="No thrown DTCs :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
+            container.add_widget(no_DTCs_label)
+            self._first_seen.clear()
+        else:
+            self.has_dtcs = True
+            for code, description in thrown_codes:
+                self._first_seen.setdefault(code, datetime.now(timezone.utc))
+                widget = DTCNotificationWidget()
+                widget.set_dtc(code, description, self._first_seen[code])
+                container.add_widget(widget)
+            current_codes = {code for code, _ in thrown_codes}
+            for code in list(self._first_seen):
+                if code not in current_codes:
+                    del self._first_seen[code]
+                
+    def clear_dtcs(self):
+        api.clear_dtc() # clears all codes and reset emissions readiness?
+        self._first_seen.clear()
+        self.refresh_dtcs() # update the list immediately - any code that's still active will reappear
+
+
 class AlertsScreen(CodeView):
 
     def on_pre_enter(self, *args):
@@ -1760,6 +1830,7 @@ class TunaCar(App):
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "body.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "network.kv"))
         Builder.load_file(os.path.join(KV_DIR, "code_pages", "alerts.kv"))
+        Builder.load_file(os.path.join(KV_DIR, "code_pages", "dtc.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
@@ -1773,6 +1844,7 @@ class TunaCar(App):
         sm.add_widget(FuelGraphView(name='FuelGraph'))
         sm.add_widget(SpeedGraphView(name='SpeedGraph'))
         sm.add_widget(MaintenanceScreen(store=self.state.maintenance_store, name="maintenance"))
+        sm.add_widget(DTCScreen(name='DTCs'))
         sm.add_widget(AlertsScreen(name='alerts'))
 
         for screen_name, title, diagnostic_group in (
@@ -1867,6 +1939,7 @@ class TunaCar(App):
                 "Body and Comfort",
                 "Network",
                 "Maintenance",
+                "DTCs",
             ),
             ids.powertrain_settings_panel: (
                 "Fuel",

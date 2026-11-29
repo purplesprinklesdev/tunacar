@@ -5,6 +5,23 @@ import pytest
 
 import api
 from src.data.DTCCommand import DTCCommand
+from src.data.DataTypes import Speed
+
+
+@patch("src.bc.bc.request_instant", return_value=None)
+def test_request_instant_defaults_force_to_false(mock_request):
+    data = Speed()
+    assert api.request_instant(data) is None
+
+    mock_request.assert_called_once_with(data, False)
+
+
+@patch("src.bc.bc.request_instant", return_value=None)
+def test_request_instant_forwards_force_flag(mock_request):
+    data = Speed()
+    assert api.request_instant(data, force=True) is None
+
+    mock_request.assert_called_once_with(data, True)
 
 
 @patch("src.bc.bc.BTRepository.query_dtc")

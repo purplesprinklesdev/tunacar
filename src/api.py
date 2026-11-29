@@ -12,7 +12,7 @@ from src.data.DTCCommand import DTCCommand
 from src.data.UnitSystem import metric
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable) -> Any | None:
+def request_instant(data: OBDQueryable, force: bool = False) -> Any | None:
     """Request the instantaneous value of this data point from the repository
     ## Parameters
      - data: The data type to request

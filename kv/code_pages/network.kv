@@ -86,8 +86,19 @@
                 height: dp(56)
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
-                text:"Off"
+                text:""
                 on_release: root.turn_off()
+                canvas.after:
+                    Color:
+                        rgba: 0.85, 0.85, 0.85, 1
+                    Line:
+                        circle: (self.center_x, self.center_y, min(self.width, self.height) * 0.28, 35, 325)
+                        width: dp(2.5)
+                        cap: 'round'
+                    Line:
+                        points: [self.center_x, self.center_y + min(self.width, self.height) * 0.08, self.center_x, self.center_y + min(self.width, self.height) * 0.34]
+                        width: dp(2.5)
+                        cap: 'round'
 
         BoxLayout:
             orientation: "vertical"

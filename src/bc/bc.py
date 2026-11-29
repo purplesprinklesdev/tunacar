@@ -8,12 +8,26 @@ from src.data import DataTypes
 from src.data.DataTypes import DBWriteable, OBDQueryable, QueryableAndWriteable
 from src.data.UnitSystem import metric
 from src.repository import BTRepository, DBRepository
+from src.bc.runtime_tracker import runtime_tracker
 
 FUZZ_FACTOR_SCALE = 0.8
 Q_ = metric.Quantity
 
 def request_instant(data: OBDQueryable) -> Any | None:
     return BTRepository.query(data)
+
+def poll_engine_runtime():
+    runtime = request_instant(DataTypes.RunTime())
+    runtime_tracker.sample(runtime)
+    return runtime
+
+def get_engine_runtime_last_week():
+    return runtime_tracker.get_last_week()
+
+def finalize_engine_runtime():
+    runtime = request_instant(DataTypes.RunTime())
+    runtime_tracker.finalize(runtime)
+    return get_engine_runtime_last_week()
 
 def request_historical(data_type: DBWriteable, timescale: pint.Quantity, resolution: int, frequency: float):
     read_frequency = timescale.to("second").magnitude / resolution
@@ -57,11 +71,15 @@ def db_close():
 def db_create(type: DBWriteable):
     return DBRepository.db_create(type)
 
-def db_create_from_obd(type: QueryableAndWriteable):
-    if (t := request_instant(type)) is not None:
+def db_create_from_obd(type: QueryableAndWriteable, force: bool):
+    if force is False and hasattr(type, 'force') and type.force:
+        force = True
+
+    if (t := request_instant(type, force)) is not None:
         type.quantity = t
     else:
         return False
+
     return db_create(type)
 
 def db_read_instant(type: DBWriteable):

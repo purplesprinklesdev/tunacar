@@ -16,10 +16,24 @@ def request_instant(data: OBDQueryable) -> Any | None:
     """Request the instantaneous value of this data point from the repository
     ## Parameters
      - data: The data type to request
+     - force: If False, (default), do nothing and return None if command is not on
+     the approved commands list. If True, skip this check. Set to True for custom commands
     ## Returns
     The decoded current value of data, or None when unavailable
     """
-    return bc.request_instant(data)
+    return bc.request_instant(data, force)
+
+def poll_engine_runtime():
+    """Sample the OBD RUN_TIME PID and update backend engine-cycle tracking."""
+    return bc.poll_engine_runtime()
+
+def get_engine_runtime_last_week():
+    """Return total engine runtime in the rolling past seven days as seconds."""
+    return bc.get_engine_runtime_last_week()
+
+def finalize_engine_runtime():
+    """Finalize the current engine cycle using a final OBD snapshot."""
+    return bc.finalize_engine_runtime()
 
 def request_safe_range(data: Alertable) -> tuple[pint.Quantity, pint.Quantity]:
     """Get the configured safe range for this alertable data point."""
@@ -113,13 +127,17 @@ def db_close():
     """
     return bc.db_close()
 
-def db_create_from_obd(type: QueryableAndWriteable):
+def db_create_from_obd(data: QueryableAndWriteable, force: bool = False):
     """Attempt to write to the database table the latest reported value for the given type
+    ## Parameters
+     - data: The data type to request
+     - force: If False, (default), do nothing and return None if command is not on
+     the approved commands list. If True, skip this check. Set to True for custom commands
     ## Returns
     True if the new record was added successfully
     False if the write failed or the database connection was not open
     """
-    return bc.db_create_from_obd(type)
+    return bc.db_create_from_obd(data, force)
 
 def db_create(type: DBWriteable):
     """Attempt to write to the database table the value associated with the given type

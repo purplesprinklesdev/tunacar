@@ -36,10 +36,10 @@ def query_dtc(command: DTCCommand):
         else:
             return None
 
-def get_raw_response(command: obd.OBDCommand):
+def get_raw_response(command: obd.OBDCommand, force: bool):
     with _con_lock:
         if bt_connection_status():
-            return _con.query(command)
+            return _con.query(command, force=force)
         else:
             return None
 

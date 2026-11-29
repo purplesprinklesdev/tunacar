@@ -55,6 +55,91 @@ def db_update():
 def db_delete():
     pass
 
+def db_runtime_save_active(started_at: float, duration: float) -> bool:
+    with _con_lock:
+        if not db_connection_status():
+            return False
+        if started_at < 0 or duration < 0:
+            return False
+        try:
+            cur = _con.cursor()
+            cur.execute("DELETE FROM engine_runtime WHERE state = 'active'")
+            cur.execute(
+                "INSERT INTO engine_runtime "
+                "(state, started_at, ended_at, duration) "
+                "VALUES ('active', ?, NULL, ?)",
+                (started_at, duration),
+            )
+            _con.commit()
+            return True
+        except sqlite3.Error:
+            return False
+
+def db_runtime_finalize(started_at: float, duration: float, ended_at: float) -> bool:
+    with _con_lock:
+        if not db_connection_status():
+            return False
+        if started_at < 0 or duration < 0 or ended_at < started_at:
+            return False
+        try:
+            cur = _con.cursor()
+            cur.execute("DELETE FROM engine_runtime WHERE state = 'active'")
+            cur.execute(
+                "INSERT INTO engine_runtime "
+                "(state, started_at, ended_at, duration) "
+                "VALUES ('completed', ?, ?, ?)",
+                (started_at, ended_at, duration),
+            )
+            _con.commit()
+            return True
+        except sqlite3.Error:
+            return False
+
+def db_runtime_read_active():
+    with _con_lock:
+        if not db_connection_status():
+            return None
+        cur = _con.cursor()
+        row = cur.execute(
+            "SELECT started_at, duration FROM engine_runtime "
+            "WHERE state = 'active' ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        if row is None:
+            return None
+        return {"started_at": row[0], "duration": row[1]}
+
+def db_runtime_read_completed_since(cutoff: float) -> list[dict]:
+    with _con_lock:
+        if not db_connection_status():
+            return []
+        cur = _con.cursor()
+        rows = cur.execute(
+            "SELECT started_at, ended_at, duration FROM engine_runtime "
+            "WHERE state = 'completed' AND ended_at >= ? "
+            "ORDER BY ended_at ASC",
+            (cutoff,),
+        ).fetchall()
+        return [
+            {"started_at": row[0], "ended_at": row[1], "duration": row[2]}
+            for row in rows
+        ]
+
+def db_runtime_prune_before(cutoff: float) -> bool:
+    with _con_lock:
+        if not db_connection_status():
+            return False
+        try:
+            cur = _con.cursor()
+            cur.execute(
+                "DELETE FROM engine_runtime "
+                "WHERE state = 'completed' AND ended_at < ?",
+                (cutoff,),
+            )
+            _con.commit()
+            return True
+        except sqlite3.Error:
+            return False
+
 def db_connection_status() -> bool:
     with _con_lock:
         return _con is not None
@@ -66,6 +151,15 @@ def db_open(db_path: str) -> bool:
         try:
             connection = sqlite3.connect(db_path, check_same_thread=False)
             for table in DBTable:
+                if table is DBTable.ENGINE_RUNTIME:
+                    connection.execute(
+                        "CREATE TABLE IF NOT EXISTS engine_runtime "
+                        "(id INTEGER PRIMARY KEY, state TEXT NOT NULL "
+                        "CHECK(state IN ('active', 'completed')), "
+                        "started_at REAL NOT NULL, ended_at REAL, "
+                        "duration REAL NOT NULL)"
+                    )
+                    continue
                 connection.execute(
                     f"CREATE TABLE IF NOT EXISTS {table.value} "
                     "(value REAL, timestamp TEXT)"

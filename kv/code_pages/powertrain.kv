@@ -68,7 +68,9 @@
                 step: 1
                 value: app.state.brightness
                 orientation: 'vertical'
-                on_value: app.state.brightness = self.value
+                on_value:
+                    app.state.brightness = self.value
+                    app.backlight.set_brightness(self.value)
 
             Label:
                 id: brightnessSliderLabel
@@ -76,7 +78,7 @@
                 height: dp(56)
                 opacity: 0
                 disabled: True
-                text: f"Screen Brightness: {app.state.brightness}"
+                text: "Screen Brightness: {}".format(int(app.state.brightness))
 
             Label:
 
@@ -87,7 +89,9 @@
                 background_normal: ""
                 background_color: 0.47, 0.69, 0.83, 1
                 text:""
-                on_release: root.turn_off()
+                on_release:
+                    app.display.sleep()
+                    app.display.manual_off = True
                 canvas.after:
                     Color:
                         rgba: 0.85, 0.85, 0.85, 1
@@ -126,8 +130,8 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "down"
-                        app.root.current = "home"
+                        app.sm.transition.direction = "down"
+                        app.sm.current = "home"
 
                 Label:
                     text: " > Powertrain and Engine"
@@ -185,8 +189,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "FuelGraph"
+                app.sm.transition.direction = "up"
+                app.sm.current = "FuelGraph"
         Button:
             size_hint_x: 0.2
             color: 0, 0, 0, 1
@@ -241,8 +245,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "EnginePerformanceDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "EnginePerformanceDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -287,8 +291,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "EmissionsDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "EmissionsDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -348,8 +352,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "TransmissionDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "TransmissionDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -395,8 +399,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "DrivetrainDiagnostics"
+                app.sm.transition.direction = "up"
+                app.sm.current = "DrivetrainDiagnostics"
         Button:
             text: "?"
             size_hint_y: None
@@ -443,8 +447,8 @@
             background_normal: ""
             background_color: 0.7, 0.7, 0.7, 1
             on_release:
-                app.root.transition.direction = "up"
-                app.root.current = "SpeedGraph"
+                app.sm.transition.direction = "up"
+                app.sm.current = "SpeedGraph"
         Button:
             size_hint_x: 0.2
             color: 0, 0, 0, 1
@@ -463,6 +467,50 @@
             background_normal: ""
             background_color: 0.47, 0.69, 0.83, 1
             on_release: app.show_widget_info("Speed shows the vehicle's reported speed and lets you review changes in speed over time.")
+
+<OdometerWidget>:
+    size_hint_y: None
+    height: dp(240)
+    id: odometer_widget
+    orientation: "vertical"
+    canvas.after:
+        Color:
+            rgba: 0.7, 0.7, 0.7, 1
+        Line:
+            rectangle: self.x, self.y, self.width, self.height
+            width: dp(1)
+    Label:
+        size_hint_y: 0.7
+        height: dp(140)
+        color: 0, 0, 0, 1
+        font_size: "24sp"
+        text: root.odometer
+    BoxLayout:
+        size_hint_y: None
+        height: dp(40)
+        orientation: "horizontal"
+
+        canvas.before:
+            Color:
+                rgba: 0.7, 0.7, 0.7, 1
+            Rectangle:
+                pos: self.pos
+                size: self.size
+        Button:
+            size_hint_x: 0.7
+            color: 0, 0, 0, 1
+            text: "Odometer"
+            background_normal: ""
+            background_color: 0.7, 0.7, 0.7, 1
+        Button:
+            text: "?"
+            size_hint_y: None
+            height: dp(40)
+            size_hint_x: None
+            width: dp(40)
+            background_normal: ""
+            background_color: 0.47, 0.69, 0.83, 1
+            on_release: app.show_widget_info("Reads the car's odometer, displaying the estimated distance traveled")
 
 <DiagnosticsOverviewScreen>:
     BoxLayout:
@@ -565,7 +613,7 @@
                         points: [self.center_x, self.center_y + min(self.width, self.height) * 0.08, self.center_x, self.center_y + min(self.width, self.height) * 0.34]
                         width: dp(2.5)
                         cap: 'round'
-        
+
         BoxLayout:
             orientation: "vertical"
             padding: dp(16)
@@ -592,8 +640,8 @@
                     background_normal: ""
                     background_color: 0, 0, 0, 0
                     on_release:
-                        app.root.transition.direction = "down"
-                        app.root.current = "home"
+                        app.sm.transition.direction = "down"
+                        app.sm.current = "home"
 
                 Button:
                     text: " " + root.parent_view_label + " >  "

@@ -544,7 +544,7 @@ def check_maintainables():
     maintenance_items = app.state.maintenance_store.items()
     for part, ts in maintenance_items:
         part_type = next(filter(lambda x: x.name == part, MAINTAINABLE_PARTS_LIST), None)
-        if part_type is None or ts is None: # EDITED THIS TO FIX START UP ISSUE
+        if part_type is None or ts is None:
             continue
 
         epsilon = defaults.POLLING_FREQUENCY

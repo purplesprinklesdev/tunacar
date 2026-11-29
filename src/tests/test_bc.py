@@ -30,8 +30,14 @@ class TestRequestInstant:
 
         result = bc.request_instant(mock_data_type)
 
-        mock_bt_query.assert_called_once_with(mock_data_type)
+        mock_bt_query.assert_called_once_with(mock_data_type, False)
         assert result == 60.0
+
+    @patch("src.bc.bc.BTRepository.query")
+    def test_request_instant_forwards_force(self, mock_bt_query, mock_data_type):
+        bc.request_instant(mock_data_type, force=True)
+
+        mock_bt_query.assert_called_once_with(mock_data_type, True)
 
 
 # TODO:  Write this without pollers

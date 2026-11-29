@@ -13,8 +13,8 @@ from src.bc.runtime_tracker import runtime_tracker
 FUZZ_FACTOR_SCALE = 0.8
 Q_ = metric.Quantity
 
-def request_instant(data: OBDQueryable) -> Any | None:
-    return BTRepository.query(data)
+def request_instant(data: OBDQueryable, force: bool = False) -> Any | None:
+    return BTRepository.query(data, force)
 
 def poll_engine_runtime():
     runtime = request_instant(DataTypes.RunTime())

@@ -1692,7 +1692,7 @@ class AlertsScreen(CodeView):
 
         container = self.ids.alerts_list
         container.clear_widgets() # remove all current notifs
-        if not alerts:
+        if not alerts and not maintenance_alerts:
             no_alerts_label = Label(text="No active alerts :)", font_size="16sp", color=(0,0,0,1), size_hint_y=None, height=dp(70))
             container.add_widget(no_alerts_label)
         else:
@@ -1778,9 +1778,9 @@ class WakeGuard(FloatLayout):
         self.backlight = backlight
         self.driving_timeout = driving_timeout
         self.speed_threshold = speed_threshold
-        self.tapped_this_drive = False
-        self.is_driving = False
-        self.driving_mode = False
+        self.tapped_this_drive = False  # If the user has canceled driving mode since the car has most recently been above speed threshold
+        self.is_driving = False         # Is the car above the speed threshold
+        self.driving_mode = False       # Is the UI in the low distraction state
         self._driving_ev = None
         self._reset_driving()
 
@@ -1823,6 +1823,7 @@ class WakeGuard(FloatLayout):
         if self.driving_timeout:
             self._driving_ev = Clock.schedule_once(self._check_driving_state, self.driving_timeout)
 
+    # If the car is in motion, limit distractions by reducing brightness
     def _check_driving_state(self, dt=0):
         self._reset_driving()
 
@@ -2089,6 +2090,12 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1].lower() == 'debug':
         print('ENTERING DEBUG MODE')
         debug = True
+
+        Config.set('graphics', 'fullscreen', '0')
+        Config.set('graphics', 'width', '800')
+        Config.set('graphics', 'height', '480')
+        Window.fullscreen = False
+
         if len(sys.argv) > 2 and sys.argv[2].isnumeric():
             emu_port = int(sys.argv[2])
         else:

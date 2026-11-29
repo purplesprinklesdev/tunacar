@@ -21,6 +21,18 @@ def request_instant(data: OBDQueryable, force: bool = False):
     """
     return bc.request_instant(data, force)
 
+def poll_engine_runtime():
+    """Sample the OBD RUN_TIME PID and update backend engine-cycle tracking."""
+    return bc.poll_engine_runtime()
+
+def get_engine_runtime_last_week():
+    """Return total engine runtime in the rolling past seven days as seconds."""
+    return bc.get_engine_runtime_last_week()
+
+def finalize_engine_runtime():
+    """Finalize the current engine cycle using a final OBD snapshot."""
+    return bc.finalize_engine_runtime()
+
 def request_safe_range(data: Alertable) -> tuple[pint.Quantity, pint.Quantity]:
     """Get the configured safe range for this alertable data point."""
     return data.safe_range

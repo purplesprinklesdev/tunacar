@@ -1722,14 +1722,17 @@ class Backlight:
         self.hw_max = int((self.dev / "max_brightness").read_text())
         self.scale_max = scale_max
         self.min_level = scale_min
+        self.last_brightness_change = time.time()
 
     def set_brightness(self, level):
-        try:
-            level = max(self.min_level, min(self.scale_max, level))
-            value = round(level / self.scale_max * self.hw_max)
-            (self.dev / "brightness").write_text(str(value))
-        except:
-            print('Failed to set brightness')
+        if time.time() - self.last_brightness_change > 0.25:
+            self.last_brightness_change = time.time()
+            try:
+                level = max(self.min_level, min(self.scale_max, level))
+                value = round(level / self.scale_max * self.hw_max)
+                (self.dev / "brightness").write_text(str(value))
+            except:
+                print('Failed to set brightness')
 
     def get_brightness(self):
         raw = int((self.dev / "brightness").read_text())
@@ -1775,29 +1778,39 @@ class DisplayPower:
 
 class WakeGuard(FloatLayout):
 
-    def __init__(self, display, idle_timeout=None, driving_timeout=5, speed_threshold=10, **kwargs):
+    def __init__(self, display, backlight, driving_timeout=5, speed_threshold=10, **kwargs):
         super().__init__(**kwargs)
         self.display = display
-        self.idle_timeout = idle_timeout
+        self.backlight = backlight
         self.driving_timeout = driving_timeout
         self.speed_threshold = speed_threshold
         self.tapped_this_drive = False
         self.is_driving = False
-        self._idle_ev = None
+        self.driving_mode = False
         self._driving_ev = None
-        self._reset_idle()
         self._reset_driving()
+
+    def set_saved_brightness(self):
+        app = App.get_running_app()
+        if app is None:
+            saved_brightness = 5
+        else:
+            saved_brightness = app.state.brightness
+        self.backlight.set_brightness(saved_brightness)
 
     def on_touch_down(self, touch):
         if self.is_driving:
             self.tapped_this_drive = True
 
+        if self.driving_mode:
+            self.driving_mode = False
+            self.set_saved_brightness()
+
         if not self.display.is_on:
             self.display.wake()
             touch.ud["wake_swallowed"] = True
-            self._reset_idle()
             return True
-        self._reset_idle()
+        self._reset_driving()
         return super().on_touch_down(touch)
 
     def on_touch_move(self, touch):
@@ -1810,17 +1823,11 @@ class WakeGuard(FloatLayout):
             return True
         return super().on_touch_up(touch)
 
-    def _reset_idle(self):
-        if self._idle_ev:
-            self._idle_ev.cancel()
-        if self.idle_timeout:
-            self._idle_ev = Clock.schedule_once(lambda dt: self.display.sleep(), self.idle_timeout)
-
     def _reset_driving(self):
         if self._driving_ev:
             self._driving_ev.cancel()
         if self.driving_timeout:
-            self._driving_ev = Clock.schedule_once(self._check_driving_state, self.idle_timeout)
+            self._driving_ev = Clock.schedule_once(self._check_driving_state, self.driving_timeout)
 
     def _check_driving_state(self, dt=0):
         self._reset_driving()
@@ -1837,11 +1844,13 @@ class WakeGuard(FloatLayout):
         if self.tapped_this_drive and self.is_driving:
             return
 
-        if self.display.is_on and self.is_driving:
-            self.display.sleep()
+        if not self.driving_mode and self.is_driving:
+            self.driving_mode = True
+            self.backlight.set_brightness(1)
 
-        if not self.display.is_on and not self.is_driving and not self.display.manual_off:
-            self.display.wake()
+        if self.driving_mode and not self.is_driving and not self.display.manual_off:
+            self.driving_mode = False
+            self.set_saved_brightness()
 
 
 class AppState(EventDispatcher):
@@ -1917,7 +1926,7 @@ class TunaCar(App):
         Builder.load_file(os.path.join(KV_DIR, "graphs", "fuel.kv"))
         Builder.load_file(os.path.join(KV_DIR, "graphs", "speed.kv"))
 
-        root = WakeGuard(display=self.display, idle_timeout=60)
+        root = WakeGuard(display=self.display, backlight=self.backlight, driving_timeout=5)
 
         self.sm = ScreenManager()
         self.sm.add_widget(HomeScreen(name='home'))

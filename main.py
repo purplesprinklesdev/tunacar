@@ -36,16 +36,11 @@ from src.data import DataTypes
 from src.data.Alert import Alert, AlertCriticality
 from src.data.DataTypes import (
     AbsoluteLoad,
-    AcceleratorPosD,
-    AcceleratorPosE,
-    AcceleratorPosF,
     AmbientAirTemp,
     AuxInputStatus,
     BarometricPressure,
     CatalystTempB1S1,
     CatalystTempB1S2,
-    CatalystTempB2S1,
-    CatalystTempB2S2,
     CommandedEGR,
     CommandedEquivRatio,
     ControlModuleVoltage,
@@ -55,72 +50,34 @@ from src.data.DataTypes import (
     DistanceWMil,
     DriveCycleMonitorStatus,
     EGRError,
-    EmissionRequirements,
     EngineLoad,
     EthanolPercent,
     EvapVaporPressure,
-    EvapVaporPressureAbs,
-    EvapVaporPressureAlt,
     EvaporativePurge,
     FuelLevel,
-    FuelInjectTiming,
     FuelPressure,
-    FuelRailPressureAbs,
-    FuelRailPressureDirect,
-    FuelRailPressureVac,
-    FuelRate,
     FuelSystemStatus,
     FuelType,
     FreezeFrameDTC,
-    HybridBatteryRemaining,
     IntakePressure,
     IntakeTemp,
     LongFuelTrim1,
-    LongFuelTrim2,
-    LongO2TrimB1,
-    LongO2TrimB2,
     MAF,
-    MaximumValues,
     MaxMAF,
     MonitorStatus,
-    O2B1S1,
     O2B1S2,
-    O2B1S3,
-    O2B1S4,
-    O2B2S1,
-    O2B2S2,
-    O2B2S3,
-    O2B2S4,
     O2SensorsPresent,
     O2SensorsPresentAlternate,
     OBDStandard,
     O2S1WRCurrent,
     O2S1WRVoltage,
-    O2S2WRCurrent,
-    O2S2WRVoltage,
-    O2S3WRCurrent,
-    O2S3WRVoltage,
-    O2S4WRCurrent,
-    O2S4WRVoltage,
-    O2S5WRCurrent,
-    O2S5WRVoltage,
-    O2S6WRCurrent,
-    O2S6WRVoltage,
-    O2S7WRCurrent,
-    O2S7WRVoltage,
-    O2S8WRCurrent,
-    O2S8WRVoltage,
     OilTemp,
-    RelativeAccelPos,
     RelativeThrottlePos,
     RPM,
     RunTime,
     RunTimeMil,
     SecondaryAirStatus,
     ShortFuelTrim1,
-    ShortFuelTrim2,
-    ShortO2TrimB1,
-    ShortO2TrimB2,
     Speed,
     SupportedPIDsA,
     SupportedPIDsB,
@@ -129,7 +86,6 @@ from src.data.DataTypes import (
     ThrottleActuator,
     ThrottlePos,
     ThrottlePosB,
-    ThrottlePosC,
     TimingAdvance,
     TimeSinceDTCCleared,
     WarmupsSinceDTCClear,
@@ -334,6 +290,7 @@ class NotificationWidget(BoxLayout):
         if alert.timestamp is not None:
             self.time_text = alert.timestamp.astimezone().strftime("%I:%M:%S %p")
 
+# When debugging this widget, AI generated some of the code for this widget (about 10 lines added and 2 modified).
 class ThermometerWidget(BoxLayout):
     temperature_c = NumericProperty(0)
     minimum_c = NumericProperty(-40)
@@ -367,7 +324,7 @@ class ThermometerWidget(BoxLayout):
         else:
             self.liquid_color = [0.5, 0.5, 0.5, 1]
 
-
+# When debugging this widget, AI generated some of the code for this widget (about 15 lines added and 12 modified).
 class DialGaugeWidget(BoxLayout):
     title = StringProperty("Gauge")
     unit = StringProperty("")
@@ -489,14 +446,12 @@ class DialGaugeWidget(BoxLayout):
         self._hub.pos = (center_x - hub_radius, center_y - hub_radius)
         self._hub.size = (hub_radius * 2, hub_radius * 2)
 
-
 DIAL_GAUGE_SPECS = {
     RPM: ("Engine speed", "rpm", "rpm", 0, 6000, 0),
     Speed: ("Speed", "kilometer / hour", "kph", 0, 240, 0),
     FuelLevel: ("Fuel level", "percent", "%", 0, 100, 0),
     ControlModuleVoltage: ("Module voltage", "volt", "V", 0, 18, 1),
 }
-
 
 ALERT_INFO = {
     RPM: ("RPM", "rpm"),
@@ -958,7 +913,6 @@ def format_diagnostic_value(data_type, value):
 
     return str(value)
 
-
 class DiagnosticsOverviewScreen(CodeView):
     title = StringProperty("")
     diagnostic_group = StringProperty("")
@@ -967,6 +921,7 @@ class DiagnosticsOverviewScreen(CodeView):
     diagnostics_text = StringProperty("")
     trouble_codes_text = StringProperty("Trouble codes: unavailable")
 
+    # First couple of these was written out and then the rest was filled in by AI.
     diagnostic_parent_views = {
         "engine": ("Powertrain", "PCodes"),
         "emissions": ("Powertrain", "PCodes"),
@@ -999,6 +954,7 @@ class DiagnosticsOverviewScreen(CodeView):
             kwargs.setdefault("parent_view_name", parent_name)
         super().__init__(**kwargs)
 
+    # About half of the following dictionary was written out by AI and then the rest was added regularly to meet functional requirements.
     diagnostic_readings = {
         "engine": (
             ("Engine speed", RPM, "rpm", "rpm"),
@@ -1300,7 +1256,6 @@ class DiagnosticsOverviewScreen(CodeView):
 
         self.trouble_codes_text = f"{abs_status}\n{fluid_status}"
 
-
     @staticmethod
     def classify_safety_system_dtcs(trouble_codes):
         if trouble_codes is None:
@@ -1318,6 +1273,7 @@ class DiagnosticsOverviewScreen(CodeView):
             message_words = normalized_message.split()
             formatted_code = (str(code).strip(), str(message).strip())
 
+            # terms to search for filled in by AI, the rest is not.
             if any(
                 term in normalized_message
                 for term in (
@@ -1374,6 +1330,7 @@ class DiagnosticsOverviewScreen(CodeView):
         if trouble_codes is None:
             return None
 
+        # terms to search for filled in by AI, the rest is not.
         categories = {
             "Steering systems": [],
             "Suspension sensors/systems": [],
@@ -1430,6 +1387,7 @@ class DiagnosticsOverviewScreen(CodeView):
         if trouble_codes is None:
             return None
 
+        # terms to search for filled in by AI, the rest is not.
         categories = {
             "Body electronics": [],
             "Windows": [],
@@ -1482,6 +1440,7 @@ class DiagnosticsOverviewScreen(CodeView):
         if trouble_codes is None:
             return None
 
+        # terms to search for filled in by AI, the rest is not.
         categories = {
             "Network faults": [],
         }
@@ -1882,20 +1841,17 @@ class ConnectivityWidget(BoxLayout):
             voltage = to_user_preferred_units(v)
             self.connectivity = f"OBD adapter: {connection}\nECU voltage: {voltage:.1f~P}"
 
-
 class BCodeView(LiveWidgetCodeView):
     widget_types = {
         "Safety Systems": BodySafetyWidget,
         "Electronic Components": ElectronicComponentWidget,
     }
 
-
 class UCodesView(LiveWidgetCodeView):
     widget_types = {
         "Network Faults": NetworkFaultsWidget,
         "Connectivity": ConnectivityWidget,
     }
-
 
 class SettingsScreen(Screen):
     pass
@@ -1912,7 +1868,6 @@ class DTCNotificationWidget(BoxLayout):
         codenames_map = {"P": "Powertrain", "C":"Chassis", "B":"Body", "U":"Network"}
         self.system = codenames_map.get(code[:1], "Unknown")
         self.time_text = detected_at.astimezone().strftime("%I:%M:%S %p")
-
 
 class DTCScreen(CodeView):
     has_dtcs = BooleanProperty(False) # dtc.kv uses this to enable/disable "Clear DTCs" button
@@ -1951,7 +1906,7 @@ class DTCScreen(CodeView):
         else:
             self.has_dtcs = True
             for code, description in thrown_codes:
-                self._first_seen.setdefault(code, datetime.now(timezone.utc))
+                self._first_seen.setdefault(code, datetime.now(UTC))
                 widget = DTCNotificationWidget()
                 widget.set_dtc(code, description, self._first_seen[code])
                 container.add_widget(widget)
@@ -1964,7 +1919,6 @@ class DTCScreen(CodeView):
         api.clear_dtc() # clears all codes and reset emissions readiness?
         self._first_seen.clear()
         self.refresh_dtcs() # update the list immediately - any code that's still active will reappear
-
 
 class AlertsScreen(CodeView):
 

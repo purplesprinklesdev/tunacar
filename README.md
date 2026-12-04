@@ -1,6 +1,6 @@
 # TunaCar
 
-Somethign something
+Something something
 
 ## OBD-II Connection Setup
 

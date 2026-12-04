@@ -8,6 +8,12 @@ from . import CustomCommands
 from .DBTable import DBTable
 from .UnitSystem import metric
 
+# The majority of these classes were generated with the following models:
+# - Claude Sonnet 5.5
+# - Microsoft Copilot Fusion
+# This was done to save time on researching and implementing hundreds of metrics.
+# This is open to be changed and updated with human-verified values.
+
 Q_ = metric.Quantity
 
 # Protocols

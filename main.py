@@ -1964,7 +1964,10 @@ class Backlight:
     def __init__(self, scale_max=5, scale_min=1):
         devices = sorted(Path("/sys/class/backlight").glob("*"))
         if not devices:
-            raise RuntimeError("No backlight device found (HDMI display?)")
+            print("No backlight device found (HDMI display?)")
+            self.dev = None
+            self.hw_max = 1
+            return
         self.dev = devices[0]
         self.hw_max = int((self.dev / "max_brightness").read_text())
         self.scale_max = scale_max
@@ -1972,6 +1975,8 @@ class Backlight:
         self.last_brightness_change = time.time()
 
     def set_brightness(self, level):
+        if self.dev is None:
+            return
         if time.time() - self.last_brightness_change > 0.25:
             self.last_brightness_change = time.time()
             try:
@@ -1982,10 +1987,14 @@ class Backlight:
                 print('Failed to set brightness')
 
     def get_brightness(self):
+        if self.dev is None:
+            return self.scale_max
         raw = int((self.dev / "brightness").read_text())
         return round(raw / self.hw_max * self.scale_max)
 
     def power(self, on: bool):
+        if self.dev is None:
+            return
         try:
             bl_power = self.dev / "bl_power"
             if bl_power.exists():
